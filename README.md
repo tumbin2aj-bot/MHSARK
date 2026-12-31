@@ -7,19 +7,18 @@ Official bilingual (বাংলা / English) school web application and instal
 ## Key Features
 
 - **Royal Crimson & Heritage Gold Branding**
-  - Official circular school crest (`public/assets/aistudio/school-logo-official_ca32922a.png`) displayed across the header, footer, login screen, student ID cards, marksheets, and official fee receipts.
-  - Bilingual calligraphic/serif typography (`Galada`, `Noto Serif Bengali`, `Tiro Bangla`, `Cormorant Garamond`, `Hind Siliguri`, `IBM Plex Mono`).
+  - Top 3D school title banner (`public/assets/aistudio/Screenshot_20261231_172054_Chrome_2_90315b69.jpg`) paired with the official circular school crest (`public/assets/aistudio/school-logo-official_ca32922a.png`).
   - Responsive navigation with stacked mobile accordion menu, desktop horizontal dropdown menu bar, and instant live search.
-- **Online Fee Payment & Receipt Desk (`/fees`)**
-  - Multi-month tuition selection plus **2 exam fees** (Half-Yearly & Annual).
-  - Partial payment handling with automatic due calculation and due-clearance tracking.
-  - Sequential receipt numbering, saved receipts ledger, and print-ready official A4 receipt view.
+- **Streamlined Fee Payment & Receipt Desk (`/fees`)**
+  - Single unified multi-select dropdown for monthly tuition (multiple months at once), Half-Yearly & Annual exam fees, and previous due clearance.
+  - Partial payment handling, sequential receipt numbering, saved receipts ledger, and print-ready official A4 receipt view.
+- **Google Drive Cloud Manager (`/drive`)**
+  - Client-side Firebase Auth + Google Sign-In (`in-memory` access token only).
+  - Browse folders, search files, create folders, upload/download files, delete files (with confirmation modal), and one-click JSON backup & restore of school data.
 - **Role-Based School Portal (`/portal`)**
-  - Student, Guardian, Teacher, and Admin dashboards with local data persistence.
-  - Admin controls to add and delete **Teachers** and **Managing Committee** members (also available directly on `/people`).
+  - Student, Guardian, Teacher, and Admin dashboards with local data persistence and quick links to Google Drive backup.
 - **Complete School Modules**
-  - Home Page (`/`) with Admission Guidelines, campus overview, quick services, and latest notices.
-  - About (`/about`), Notices (`/notices`), Academics & Routine (`/academics`), Teachers & Committee (`/people`).
+  - Home Page (`/`), About (`/about`), Notices (`/notices`), Academics & Routine (`/academics`), Teachers & Committee (`/people`).
   - Online Admission (`/admission`), Results & GPA Marksheet (`/results`), MCQ/OMR Checker (`/mcq`).
   - Attendance (`/attendance`), Geo Fencing (`/geofence`), Visitor Logs (`/visitors`), Homework & ID Card (`/homework`).
   - Events & Gallery (`/events`, `/gallery`), Downloads, FAQ, Contact, and Legal pages.
@@ -31,45 +30,54 @@ Official bilingual (বাংলা / English) school web application and instal
 ## Project Structure
 
 ```text
-.
-├── index.html                  # HTML entry point, metadata, and Google Fonts
-├── metadata.json               # App metadata & capabilities
-├── package.json                # Dependencies & npm scripts
-├── tsconfig.json               # TypeScript configuration
-├── vite.config.ts              # Vite + Tailwind v4 + PWA configuration
-├── .env.example                # Environment variable template
-├── README.md                   # Project documentation (this file)
+musapur-high-school/
+├── index.html
+├── metadata.json
+├── firebase-applet-config.json
+├── package.json
+├── package-lock.json
+├── bun.lock
+├── tsconfig.json
+├── vite.config.ts
+├── .env.example
+├── .gitignore
+├── README.md
 ├── public/
 │   ├── icon.svg
 │   ├── robots.txt
 │   ├── sitemap.xml
 │   └── assets/
+│       ├── cultural_stage_campus.jpg
 │       ├── futuristic_campus_2046.jpg
+│       ├── school_library_campus.jpg
+│       ├── science_lab_campus.jpg
+│       ├── sports_day_campus.jpg
 │       └── aistudio/
-│           └── school-logo-official_ca32922a.png
+│           ├── school-logo-official_ca32922a.png
+│           └── Screenshot_20261231_172054_Chrome_2_90315b69.jpg
 └── src/
-    ├── App.tsx                 # Route & view controller
-    ├── main.tsx                # React mount & safe SW registration
-    ├── index.css               # Theme tokens, typography & print styles
+    ├── App.tsx
+    ├── main.tsx
+    ├── index.css
     ├── components/
-    │   ├── Layout.tsx          # Header, nav menus, search, footer & modals
-    │   ├── PageHeader.tsx      # Inner page header banner
+    │   ├── Layout.tsx
+    │   ├── PageHeader.tsx
     │   ├── PWAInstallButton.tsx
-    │   └── SchoolCrest.tsx     # Official circular logo & SafeImage helper
+    │   └── SchoolCrest.tsx
     ├── data/
-    │   ├── academics.ts        # Routines, calendar & exam schedules
-    │   ├── assets.ts           # School info & media path references
-    │   └── seed.ts             # Initial bilingual school seed data
+    │   ├── academics.ts
+    │   ├── assets.ts
+    │   └── seed.ts
     ├── hooks/
     │   ├── useOnlineStatus.ts
     │   └── usePWAInstall.ts
     ├── lib/
-    │   ├── store.tsx           # School state provider & localStorage sync
-    │   └── utils.ts            # Bilingual formatting & helper utilities
+    │   ├── googleDrive.ts
+    │   ├── store.tsx
+    │   └── utils.ts
     ├── types/
-    │   └── school.ts           # Shared TypeScript interfaces
+    │   └── school.ts
     └── pages/
-        ├── HomePage.tsx
         ├── AboutPage.tsx
         ├── AcademicsPage.tsx
         ├── AdmissionPage.tsx
@@ -78,6 +86,8 @@ Official bilingual (বাংলা / English) school web application and instal
         ├── FeesPage.tsx
         ├── GalleryEventsPage.tsx
         ├── GeoFencePage.tsx
+        ├── GoogleDrivePage.tsx
+        ├── HomePage.tsx
         ├── HomeworkIdPage.tsx
         ├── McqCheckerPage.tsx
         ├── NoticesPage.tsx
@@ -94,6 +104,7 @@ Official bilingual (বাংলা / English) school web application and instal
 - **React 19** + **TypeScript**
 - **Vite 8**
 - **Tailwind CSS v4** (`@tailwindcss/vite`)
+- **Firebase Auth** (Google Sign-In for Google Drive v3 REST API)
 - **lucide-react** icons
 - **vite-plugin-pwa**
 
@@ -103,7 +114,7 @@ Official bilingual (বাংলা / English) school web application and instal
 
 ```bash
 # Install dependencies
-npm install
+npm install --legacy-peer-deps
 
 # Start development server on port 3000
 npm run dev
@@ -119,15 +130,9 @@ npm run build
 
 ## Environment Variables
 
-Copy `.env.example` to `.env` if needed for optional server-side configuration:
+Copy `.env.example` to `.env` if needed for optional configuration:
 
 ```env
 GEMINI_API_KEY="MY_GEMINI_API_KEY"
 APP_URL="MY_APP_URL"
 ```
-
----
-
-## Bundled Archive
-
-A clean standalone archive of the project files (excluding `node_modules`, build caches, and temporary reference screenshots) is included at the project root as `musapur-high-school-project.zip`.
