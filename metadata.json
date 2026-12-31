@@ -1,0 +1,8 @@
+{
+  "name": "Remix Musapur High School Portal",
+  "description": "A comprehensive, bilingual web application blueprint featuring public pages, user dashboards, legal policies, and an admin CMS.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}
