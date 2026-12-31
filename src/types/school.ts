@@ -45,6 +45,8 @@ export interface CommitteeMember {
   positionBn: string;
   positionEn: string;
   term: string;
+  phone?: string;
+  photo?: string;
 }
 
 export interface SchoolEvent {
@@ -214,6 +216,8 @@ export interface HomeworkItem {
   subjectEn: string;
   titleBn: string;
   titleEn: string;
+  detailsBn?: string;
+  detailsEn?: string;
   dueDate: string;
   teacherBn: string;
 }

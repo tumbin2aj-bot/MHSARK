@@ -26,7 +26,6 @@ import {SCHOOL_INFO} from '../data/assets';
 import {useSchool} from '../lib/store';
 import {
   classLabel,
-  downloadDocumentFile,
   fmtNum,
   formatDate,
   sectionLabel,
@@ -208,11 +207,266 @@ const ReceiptQrSvg: React.FC<{value: string}> = ({value}) => {
   );
 };
 
+function escapeHtml(raw: string): string {
+  return raw
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
+function buildPrintableReceiptHtml(
+  record: FeeRecord,
+  activeStudentDue: number,
+  lang: 'bn' | 'en'
+): string {
+  const paid = getRecordPaid(record);
+  const due = getRecordDue(record);
+  const receiptId = record.receiptNo ?? record.id.toUpperCase();
+  const logoUrl = new URL(
+    '/assets/aistudio/school-logo-official_ca32922a.png',
+    window.location.origin
+  ).href;
+
+  const studentName =
+    lang === 'bn'
+      ? record.studentNameBn ?? record.studentNameEn ?? `রোল ${record.roll}`
+      : record.studentNameEn ?? record.studentNameBn ?? `Roll ${record.roll}`;
+  const altName =
+    lang === 'bn'
+      ? record.studentNameEn && record.studentNameEn !== studentName
+        ? record.studentNameEn
+        : ''
+      : record.studentNameBn && record.studentNameBn !== studentName
+      ? record.studentNameBn
+      : '';
+
+  const rows: string[] = [];
+  let idx = 1;
+  const monthText =
+    record.selectedMonths && record.selectedMonths.length > 0
+      ? record.selectedMonths.join(', ')
+      : record.monthBn;
+  const tuitionAmt =
+    typeof record.monthlyFeeTotal === 'number'
+      ? record.monthlyFeeTotal
+      : !record.examFee1Enabled && !record.examFee2Enabled && !record.previousDueIncluded
+      ? record.amount
+      : 0;
+  if (tuitionAmt > 0) {
+    const rateNote =
+      record.monthlyRate && record.monthlyRate > 0
+        ? ` (৳${record.monthlyRate} × ${record.selectedMonths?.length ?? 1})`
+        : '';
+    rows.push(
+      `<tr><td class="num">${idx++}</td><td>${escapeHtml(
+        lang === 'bn' ? `মাসিক বেতন — ${monthText}${rateNote}` : `Monthly Tuition — ${monthText}${rateNote}`
+      )}</td><td class="amt">৳${fmtNum(tuitionAmt, lang)}</td></tr>`
+    );
+  }
+  if (record.examFee1Enabled && (record.examFee1Amount ?? 0) > 0) {
+    rows.push(
+      `<tr><td class="num">${idx++}</td><td>${escapeHtml(
+        lang === 'bn'
+          ? record.examFee1LabelBn ?? 'অর্ধ-বার্ষিক পরীক্ষা ফি'
+          : record.examFee1LabelEn ?? 'Half-Yearly Exam Fee'
+      )}</td><td class="amt">৳${fmtNum(record.examFee1Amount ?? 0, lang)}</td></tr>`
+    );
+  }
+  if (record.examFee2Enabled && (record.examFee2Amount ?? 0) > 0) {
+    rows.push(
+      `<tr><td class="num">${idx++}</td><td>${escapeHtml(
+        lang === 'bn'
+          ? record.examFee2LabelBn ?? 'বার্ষিক পরীক্ষা ফি'
+          : record.examFee2LabelEn ?? 'Annual Exam Fee'
+      )}</td><td class="amt">৳${fmtNum(record.examFee2Amount ?? 0, lang)}</td></tr>`
+    );
+  }
+  if ((record.previousDueIncluded ?? 0) > 0) {
+    rows.push(
+      `<tr><td class="num">${idx++}</td><td>${escapeHtml(
+        lang === 'bn' ? 'পূর্বের বকেয়া সমন্বয়' : 'Previous Due Included'
+      )}</td><td class="amt">৳${fmtNum(record.previousDueIncluded ?? 0, lang)}</td></tr>`
+    );
+  }
+  if ((record.discount ?? 0) > 0) {
+    rows.push(
+      `<tr class="disc"><td class="num">—</td><td>${escapeHtml(
+        lang === 'bn' ? 'ছাড় / বৃত্তি' : 'Scholarship / Discount'
+      )}</td><td class="amt">−৳${fmtNum(record.discount ?? 0, lang)}</td></tr>`
+    );
+  }
+
+  const badgeText =
+    due === 0 || record.dueCleared
+      ? lang === 'bn'
+        ? 'পরিশোধিত'
+        : 'PAID IN FULL'
+      : paid === 0
+      ? lang === 'bn'
+        ? 'বকেয়া'
+        : 'UNPAID / DUE'
+      : lang === 'bn'
+      ? 'আংশিক পরিশোধ'
+      : 'PARTIAL PAID';
+  const badgeClass =
+    due === 0 || record.dueCleared ? 'badge-paid' : 'badge-due';
+
+  return `<!doctype html>
+<html lang="${lang}">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>${escapeHtml(receiptId)} — ${escapeHtml(SCHOOL_INFO.nameBn)}</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link href="https://fonts.googleapis.com/css2?family=Hind+Siliguri:wght@400;600;700&family=Noto+Serif+Bengali:wght@700;800&display=swap" rel="stylesheet" />
+  <style>
+    * { box-sizing: border-box; }
+    body { margin: 0; padding: 20px; background: #f5f2f0; font-family: 'Hind Siliguri', Arial, sans-serif; color: #0f172a; }
+    .toolbar { max-width: 740px; margin: 0 auto 14px; display: flex; gap: 10px; justify-content: flex-end; }
+    .btn { padding: 10px 18px; border-radius: 8px; border: 0; font-weight: 700; font-size: 14px; cursor: pointer; font-family: inherit; }
+    .btn-print { background: #8E0B0B; color: #fff; }
+    .sheet { max-width: 740px; margin: 0 auto; background: #fff; border: 1.5px solid #1e293b; border-radius: 10px; padding: 28px; }
+    .head { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; padding-bottom: 16px; border-bottom: 2px solid #0f172a; }
+    .brand { display: flex; align-items: center; gap: 14px; }
+    .brand img { width: 62px; height: 62px; object-fit: contain; border-radius: 999px; }
+    .brand h1 { margin: 0; font-family: 'Noto Serif Bengali', serif; font-size: 22px; color: #8E0B0B; line-height: 1.25; }
+    .brand p { margin: 2px 0 0; font-size: 12px; color: #475569; }
+    .meta { text-align: right; }
+    .meta .title { font-size: 15px; font-weight: 700; color: #0f172a; }
+    .meta .rcp { font-family: monospace; font-size: 13px; font-weight: 700; color: #8E0B0B; margin-top: 2px; }
+    .meta .date { font-size: 11px; color: #475569; margin-top: 2px; }
+    .badge { display: inline-block; margin-top: 6px; padding: 3px 10px; border-radius: 999px; font-size: 11px; font-weight: 700; }
+    .badge-paid { background: #dcfce7; color: #166534; border: 1px solid #86efac; }
+    .badge-due { background: #fef3c7; color: #92400e; border: 1px solid #fcd34d; }
+    .info { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px 18px; margin: 18px 0; padding: 12px 14px; background: #fbf8f6; border: 1px solid #e6ddd8; border-radius: 8px; font-size: 13px; }
+    .info strong { color: #0f172a; }
+    table { width: 100%; border-collapse: collapse; margin-top: 8px; font-size: 13.5px; }
+    th, td { padding: 9px 10px; border: 1px solid #cbd5e1; }
+    th { background: #f1f5f9; text-align: left; font-weight: 700; }
+    .num { width: 42px; text-align: center; }
+    .amt { width: 130px; text-align: right; font-family: monospace; font-weight: 700; }
+    .disc td { color: #166534; background: #f0fdf4; }
+    tfoot td { font-weight: 700; background: #f8fafc; }
+    .paid-row td { color: #166534; }
+    .due-row td { color: #92400e; }
+    .notes { margin-top: 14px; font-size: 12px; color: #334155; display: flex; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
+    .sigs { display: grid; grid-template-columns: 1fr 1fr; gap: 40px; margin-top: 46px; font-size: 12px; color: #334155; text-align: center; }
+    .sigs div { border-top: 1px solid #475569; padding-top: 6px; }
+    @page { size: A4 portrait; margin: 12mm; }
+    @media print {
+      body { background: #fff; padding: 0; }
+      .toolbar { display: none !important; }
+      .sheet { border: 1px solid #0f172a; border-radius: 0; max-width: 100%; padding: 20px; }
+    }
+  </style>
+</head>
+<body>
+  <div class="toolbar">
+    <button class="btn btn-print" onclick="window.print()">${escapeHtml(
+      lang === 'bn' ? 'প্রিন্ট / PDF সেভ করুন' : 'Print / Save as PDF'
+    )}</button>
+  </div>
+  <article class="sheet">
+    <div class="head">
+      <div class="brand">
+        <img src="${escapeHtml(logoUrl)}" alt="Logo" />
+        <div>
+          <h1>${escapeHtml(lang === 'bn' ? SCHOOL_INFO.nameBn : SCHOOL_INFO.nameEn)}</h1>
+          <p>${escapeHtml(lang === 'bn' ? SCHOOL_INFO.addressBn : SCHOOL_INFO.addressEn)}</p>
+          <p>EIIN: ${escapeHtml(SCHOOL_INFO.eiin)} · MPO: ${escapeHtml(SCHOOL_INFO.mpo)} · ${escapeHtml(SCHOOL_INFO.phoneDisplay)}</p>
+        </div>
+      </div>
+      <div class="meta">
+        <div class="title">${escapeHtml(lang === 'bn' ? 'অফিশিয়াল মানি রসিদ' : 'Official Money Receipt')}</div>
+        <div class="rcp">${escapeHtml(receiptId)}</div>
+        <div class="date">${escapeHtml(formatDate(record.paidDate ?? '', lang))}${
+          record.paidTime ? ` · ${escapeHtml(record.paidTime)}` : ''
+        }</div>
+        <span class="badge ${badgeClass}">${escapeHtml(badgeText)}</span>
+      </div>
+    </div>
+
+    <div class="info">
+      <div>${escapeHtml(lang === 'bn' ? 'শিক্ষার্থীর নাম' : 'Student Name')}: <strong>${escapeHtml(studentName)}</strong>${
+        altName ? ` (${escapeHtml(altName)})` : ''
+      }</div>
+      <div>${escapeHtml(lang === 'bn' ? 'শ্রেণি ও শাখা' : 'Class & Section')}: <strong>${escapeHtml(
+        classLabel(record.classLevel, lang)
+      )} (${escapeHtml(record.section ?? 'ক')})</strong></div>
+      <div>${escapeHtml(lang === 'bn' ? 'রোল নম্বর' : 'Roll No')}: <strong>${escapeHtml(record.roll)}</strong></div>
+      <div>${escapeHtml(lang === 'bn' ? 'পেমেন্ট মাধ্যম' : 'Payment Method')}: <strong>${escapeHtml(
+        getMethodLabel(record.paymentMethod, lang)
+      )}</strong>${record.transactionRef ? ` (${escapeHtml(record.transactionRef)})` : ''}</div>
+      ${
+        record.guardianPhone
+          ? `<div>${escapeHtml(lang === 'bn' ? 'অভিভাবকের ফোন' : 'Guardian Phone')}: <strong>${escapeHtml(
+              record.guardianPhone
+            )}</strong></div>`
+          : ''
+      }
+      <div>${escapeHtml(lang === 'bn' ? 'মোট সক্রিয় বকেয়া' : 'Total Active Due')}: <strong>৳${fmtNum(
+        activeStudentDue,
+        lang
+      )}</strong></div>
+    </div>
+
+    <table>
+      <thead>
+        <tr>
+          <th class="num">#</th>
+          <th>${escapeHtml(lang === 'bn' ? 'ফি বিবরণ' : 'Fee Particulars')}</th>
+          <th class="amt">${escapeHtml(lang === 'bn' ? 'পরিমাণ' : 'Amount')}</th>
+        </tr>
+      </thead>
+      <tbody>
+        ${rows.join('\n')}
+      </tbody>
+      <tfoot>
+        <tr>
+          <td colspan="2" style="text-align:right">${escapeHtml(lang === 'bn' ? 'সর্বমোট বিল' : 'Total Payable')}</td>
+          <td class="amt">৳${fmtNum(record.amount, lang)}</td>
+        </tr>
+        <tr class="paid-row">
+          <td colspan="2" style="text-align:right">${escapeHtml(lang === 'bn' ? 'এখন পরিশোধিত (জমা)' : 'Amount Paid Now')}</td>
+          <td class="amt">৳${fmtNum(paid, lang)}</td>
+        </tr>
+        <tr class="due-row">
+          <td colspan="2" style="text-align:right">${escapeHtml(lang === 'bn' ? 'এই রসিদে অবশিষ্ট বকেয়া' : 'Remaining Due on Receipt')}</td>
+          <td class="amt">৳${fmtNum(due, lang)}</td>
+        </tr>
+      </tfoot>
+    </table>
+
+    <div class="notes">
+      <div>${
+        record.remarks
+          ? `<strong>${escapeHtml(lang === 'bn' ? 'মন্তব্য:' : 'Note:')}</strong> ${escapeHtml(record.remarks)}`
+          : ''
+      }</div>
+      <div>EIIN ${escapeHtml(SCHOOL_INFO.eiin)} · ${escapeHtml(receiptId)}</div>
+    </div>
+
+    <div class="sigs">
+      <div>${escapeHtml(lang === 'bn' ? 'শিক্ষার্থী / অভিভাবকের স্বাক্ষর' : 'Student / Guardian Signature')}</div>
+      <div>${escapeHtml(
+        lang === 'bn'
+          ? `আদায়কারীর স্বাক্ষর (${record.collectedBy ?? 'হিসাব শাখা'})`
+          : `Authorized Signature (${record.collectedBy ?? 'Accounts'})`
+      )}</div>
+    </div>
+  </article>
+</body>
+</html>`;
+}
+
 interface ReceiptModalProps {
   record: FeeRecord;
   activeStudentDue: number;
   lang: 'bn' | 'en';
   t: (bn: string, en: string) => string;
+  notify: (text: string, tone?: 'success' | 'error' | 'info') => void;
   onClose: () => void;
   onNewPayment: () => void;
   onSettleDue: (rec: FeeRecord) => void;
@@ -223,6 +477,7 @@ const FeeReceiptView: React.FC<ReceiptModalProps> = ({
   activeStudentDue,
   lang,
   t,
+  notify,
   onClose,
   onNewPayment,
   onSettleDue,
@@ -235,45 +490,82 @@ const FeeReceiptView: React.FC<ReceiptModalProps> = ({
       ? record.studentNameBn ?? record.studentNameEn ?? `রোল ${record.roll}`
       : record.studentNameEn ?? record.studentNameBn ?? `Roll ${record.roll}`;
 
-  const handleDownload = () => {
-    const lines = [
-      `রসিদ নম্বর: ${receiptId}`,
-      `তারিখ: ${record.paidDate ?? ''} ${record.paidTime ?? ''}`,
-      `শিক্ষার্থী: ${record.studentNameBn ?? ''} (${record.studentNameEn ?? ''})`,
-      `শ্রেণি: ${classLabel(record.classLevel, 'bn')} · শাখা: ${record.section ?? 'ক'} · রোল: ${record.roll}`,
-      record.guardianPhone ? `অভিভাবকের ফোন: ${record.guardianPhone}` : '',
-      '--- ফি বিবরণ ---',
-      record.monthlyFeeTotal
-        ? `মাসিক বেতন (${(record.selectedMonths ?? []).join(', ') || record.monthBn} × ৳${record.monthlyRate ?? record.monthlyFeeTotal}): ৳${record.monthlyFeeTotal}`
-        : `মাসিক/সাধারণ ফি (${record.monthBn}): ৳${record.amount}`,
-      record.examFee1Enabled && record.examFee1Amount
-        ? `${record.examFee1LabelBn ?? 'অর্ধ-বার্ষিক পরীক্ষা ফি'}: ৳${record.examFee1Amount}`
-        : '',
-      record.examFee2Enabled && record.examFee2Amount
-        ? `${record.examFee2LabelBn ?? 'বার্ষিক পরীক্ষা ফি'}: ৳${record.examFee2Amount}`
-        : '',
-      record.previousDueIncluded ? `পূর্বের বকেয়া যুক্ত: ৳${record.previousDueIncluded}` : '',
-      record.discount ? `ছাড় / বৃত্তি: -৳${record.discount}` : '',
-      `সর্বমোট বিল: ৳${record.amount}`,
-      `জমা দেওয়া হয়েছে: ৳${paid}`,
-      `রসিদে অবশিষ্ট বকেয়া: ৳${due}`,
-      `পেমেন্ট মাধ্যম: ${getMethodLabel(record.paymentMethod, 'bn')}${record.transactionRef ? ` (${record.transactionRef})` : ''}`,
-      record.remarks ? `মন্তব্য: ${record.remarks}` : '',
-      record.dueCleared && record.clearedByReceiptNo
-        ? `নোট: এই রসিদের বকেয়া পরবর্তী রসিদ ${record.clearedByReceiptNo}-এ সমন্বয় করা হয়েছে।`
-        : '',
-    ]
-      .filter(Boolean)
-      .join('\n');
+  const downloadPrintableHtml = () => {
+    const html = buildPrintableReceiptHtml(record, activeStudentDue, lang);
+    const blob = new Blob([html], {type: 'text/html;charset=utf-8'});
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `${receiptId}.html`;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    notify(
+      t(
+        'প্রিন্ট-রেডি রসিদ ফাইল ডাউনলোড হয়েছে। ফাইলটি খুলে "প্রিন্ট / PDF সেভ করুন" চাপুন।',
+        'Printable receipt downloaded. Open it in your browser and tap Print / Save as PDF.'
+      ),
+      'success'
+    );
+  };
 
-    downloadDocumentFile({
-      title: 'বেতন ও পরীক্ষার ফি পরিশোধের রসিদ (Money Receipt)',
-      subtitle: `${displayName} · রোল ${record.roll}`,
-      memoNo: receiptId,
-      date: record.paidDate,
-      body: lines,
-      filename: receiptId,
-    });
+  const handlePrint = () => {
+    const html = buildPrintableReceiptHtml(record, activeStudentDue, lang);
+    const inEmbeddedFrame = (() => {
+      try {
+        return window.self !== window.top;
+      } catch {
+        return true;
+      }
+    })();
+
+    try {
+      const existing = document.getElementById('mhs-print-iframe');
+      if (existing) existing.remove();
+
+      const iframe = document.createElement('iframe');
+      iframe.id = 'mhs-print-iframe';
+      iframe.title = 'Print Receipt';
+      iframe.setAttribute(
+        'style',
+        'position:fixed;right:0;bottom:0;width:0;height:0;border:0;opacity:0;pointer-events:none;'
+      );
+      document.body.appendChild(iframe);
+
+      const doc = iframe.contentDocument || iframe.contentWindow?.document;
+      if (doc) {
+        doc.open();
+        doc.write(html);
+        doc.close();
+      }
+
+      setTimeout(() => {
+        try {
+          iframe.contentWindow?.focus();
+          iframe.contentWindow?.print();
+        } catch {
+          try {
+            window.print();
+          } catch {
+            downloadPrintableHtml();
+          }
+        }
+        setTimeout(() => iframe.remove(), 2500);
+      }, 250);
+
+      if (inEmbeddedFrame) {
+        notify(
+          t(
+            'প্রিন্ট ডায়ালগ না এলে "ডাউনলোড" বাটনে ক্লিক করে রসিদ ফাইলটি ব্রাউজারে খুলে প্রিন্ট করুন।',
+            'If the print dialog does not open inside preview, use Download to print it directly.'
+          ),
+          'info'
+        );
+      }
+    } catch {
+      downloadPrintableHtml();
+    }
   };
 
   return (
@@ -290,7 +582,7 @@ const FeeReceiptView: React.FC<ReceiptModalProps> = ({
         <div className="flex flex-wrap items-center gap-2">
           <button
             type="button"
-            onClick={() => window.print()}
+            onClick={handlePrint}
             className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#8E0B0B] hover:bg-[#6E0707] text-white text-xs sm:text-sm font-bold cursor-pointer whitespace-nowrap transition-colors"
           >
             <Printer className="w-4 h-4" />
@@ -298,7 +590,7 @@ const FeeReceiptView: React.FC<ReceiptModalProps> = ({
           </button>
           <button
             type="button"
-            onClick={handleDownload}
+            onClick={downloadPrintableHtml}
             className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-[#E6DDD8] bg-[#FBF8F6] hover:bg-[#F3ECE8] text-slate-900 text-xs sm:text-sm font-bold cursor-pointer whitespace-nowrap transition-colors"
           >
             <Download className="w-4 h-4" />
@@ -641,12 +933,12 @@ export const FeesPage: React.FC = () => {
   const [roll, setRoll] = useState(initialStudent?.roll ?? '101');
   const [guardianPhone, setGuardianPhone] = useState(initialStudent?.phone ?? '');
 
-  // Fee components
-  const [selectedMonths, setSelectedMonths] = useState<string[]>(['জানুয়ারি']);
+  // Fee components — start completely empty (0) unless the student has an active due
+  const [selectedMonths, setSelectedMonths] = useState<string[]>([]);
   const [monthlyRate, setMonthlyRate] = useState<number>(
     DEFAULT_MONTHLY_RATE[initialStudent?.classLevel ?? '10'] ?? 400
   );
-  const [exam1Enabled, setExam1Enabled] = useState(true);
+  const [exam1Enabled, setExam1Enabled] = useState(false);
   const [exam1Amount, setExam1Amount] = useState<number>(
     DEFAULT_EXAM_FEE_1[initialStudent?.classLevel ?? '10'] ?? 500
   );
@@ -829,6 +1121,11 @@ export const FeesPage: React.FC = () => {
     );
 
     setActiveReceipt(created);
+    setSelectedMonths([]);
+    setExam1Enabled(false);
+    setExam2Enabled(false);
+    setDiscount(0);
+    setFeeMenuOpen(false);
     setTransactionRef('');
     setRemarks('');
     setPaidNowInput('');
@@ -1053,10 +1350,16 @@ export const FeesPage: React.FC = () => {
             )}
             lang={lang}
             t={t}
+            notify={notify}
             onClose={() => setActiveReceipt(null)}
             onNewPayment={() => {
               setActiveReceipt(null);
               setActiveTab('pay');
+              setSelectedMonths([]);
+              setExam1Enabled(false);
+              setExam2Enabled(false);
+              setDiscount(0);
+              setFeeMenuOpen(false);
               setPaidNowInput('');
             }}
             onSettleDue={(rec) =>

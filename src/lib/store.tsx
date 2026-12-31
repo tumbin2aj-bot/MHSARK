@@ -124,6 +124,7 @@ interface SchoolContextValue {
   checkoutVisitor: (id: string) => void;
   addGeoLog: (g: Omit<GeoFenceLog, 'id'>) => void;
   addHomework: (h: Omit<HomeworkItem, 'id'>) => void;
+  deleteHomework: (id: string) => void;
   addMcqExam: (exam: Omit<McqExam, 'id' | 'createdAt'>) => McqExam;
   addFeePayment: (
     payment: Omit<FeeRecord, 'id' | 'receiptNo' | 'paidDate' | 'paidTime'>,
@@ -518,6 +519,17 @@ export const SchoolProvider: React.FC<{children: React.ReactNode}> = ({children}
     [user]
   );
 
+  const deleteHomework = useCallback(
+    (id: string) => {
+      setDb((prev) => ({
+        ...prev,
+        homework: prev.homework.filter((item) => item.id !== id),
+        auditLogs: appendLog(prev, `হোমওয়ার্ক অপসারণ (${id})`),
+      }));
+    },
+    [user]
+  );
+
   const addMcqExam = useCallback(
     (exam: Omit<McqExam, 'id' | 'createdAt'>) => {
       const created: McqExam = {...exam, id: uid('mcq'), createdAt: todayIso()};
@@ -707,6 +719,7 @@ export const SchoolProvider: React.FC<{children: React.ReactNode}> = ({children}
         checkoutVisitor,
         addGeoLog,
         addHomework,
+        deleteHomework,
         addMcqExam,
         addFeePayment,
         deleteFeeRecord,

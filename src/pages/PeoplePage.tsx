@@ -1,5 +1,6 @@
 import React, {useMemo, useState} from 'react';
 import {
+  Camera,
   Lock,
   Mail,
   Phone,
@@ -7,6 +8,7 @@ import {
   Search,
   ShieldCheck,
   Trash2,
+  Upload,
   UserPlus,
   Users,
   X,
@@ -15,7 +17,7 @@ import {PageHeader} from '../components/PageHeader';
 import {SafeImage} from '../components/SchoolCrest';
 import {SCHOOL_INFO} from '../data/assets';
 import {useSchool} from '../lib/store';
-import {fmtNum, getInitials} from '../lib/utils';
+import {compressImageFile, fmtNum, getInitials} from '../lib/utils';
 import {Teacher} from '../types/school';
 
 const DEPTS: {id: 'all' | Teacher['department']; bn: string; en: string}[] = [
@@ -69,6 +71,7 @@ export const PeoplePage: React.FC = () => {
   const [tJoinYear, setTJoinYear] = useState(String(new Date().getFullYear()));
   const [tPhone, setTPhone] = useState<string>(SCHOOL_INFO.phoneDisplay);
   const [tEmail, setTEmail] = useState<string>(SCHOOL_INFO.email);
+  const [tPhoto, setTPhoto] = useState<string>('');
 
   // Committee add form state (Admin only)
   const [showCommitteeForm, setShowCommitteeForm] = useState(false);
@@ -77,6 +80,8 @@ export const PeoplePage: React.FC = () => {
   const [cPosBn, setCPosBn] = useState('');
   const [cPosEn, setCPosEn] = useState('');
   const [cTerm, setCTerm] = useState('২০২৫–২০২৭');
+  const [cPhone, setCPhone] = useState('');
+  const [cPhoto, setCPhoto] = useState('');
 
   // Inline 2-step delete confirmations
   const [confirmTeacherId, setConfirmTeacherId] = useState<string | null>(null);
@@ -114,12 +119,14 @@ export const PeoplePage: React.FC = () => {
       joinYear: Number(tJoinYear) || new Date().getFullYear(),
       phone: tPhone.trim() || SCHOOL_INFO.phoneDisplay,
       email: tEmail.trim() || SCHOOL_INFO.email,
+      photo: tPhoto || undefined,
     });
     setTNameBn('');
     setTNameEn('');
     setTSubjectBn('');
     setTSubjectEn('');
     setTQualification('');
+    setTPhoto('');
     setShowTeacherForm(false);
     notify(t('নতুন শিক্ষক সফলভাবে যুক্ত হয়েছে।', 'New teacher added successfully.'), 'success');
   };
@@ -136,11 +143,15 @@ export const PeoplePage: React.FC = () => {
       positionBn: cPosBn.trim() || 'সদস্য',
       positionEn: cPosEn.trim() || cPosBn.trim() || 'Member',
       term: cTerm.trim() || '২০২৫–২০২৭',
+      phone: cPhone.trim() || undefined,
+      photo: cPhoto || undefined,
     });
     setCNameBn('');
     setCNameEn('');
     setCPosBn('');
     setCPosEn('');
+    setCPhone('');
+    setCPhoto('');
     setShowCommitteeForm(false);
     notify(t('কমিটি সদস্য সফলভাবে যুক্ত হয়েছে।', 'Committee member added successfully.'), 'success');
   };
@@ -376,7 +387,7 @@ export const PeoplePage: React.FC = () => {
                     />
                   </div>
                 </div>
-                <div className="sm:col-span-2 lg:col-span-3">
+                <div className="sm:col-span-2 lg:col-span-2">
                   <label className="block text-xs font-semibold text-slate-600 mb-1">
                     {t('ইমেইল', 'Email')}
                   </label>
@@ -384,8 +395,55 @@ export const PeoplePage: React.FC = () => {
                     type="email"
                     value={tEmail}
                     onChange={(e) => setTEmail(e.target.value)}
-                    className="futuristic-input w-full sm:max-w-sm px-3.5 py-2.5 rounded-xl text-sm font-mono"
+                    className="futuristic-input w-full px-3.5 py-2.5 rounded-xl text-sm font-mono"
                   />
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold text-slate-600 mb-1">
+                    {t('শিক্ষকের ছবি (ঐচ্ছিক)', 'Teacher Photo (Optional)')}
+                  </label>
+                  <div className="flex items-center gap-3">
+                    {tPhoto ? (
+                      <div className="relative shrink-0">
+                        <img
+                          src={tPhoto}
+                          alt="Preview"
+                          className="w-11 h-11 rounded-xl object-cover border border-[#E6DDD8]"
+                        />
+                        <button
+                          type="button"
+                          onClick={() => setTPhoto('')}
+                          aria-label={t('ছবি সরান', 'Remove photo')}
+                          className="absolute -top-1.5 -right-1.5 w-5 h-5 rounded-full bg-rose-600 text-white flex items-center justify-center cursor-pointer"
+                        >
+                          <X className="w-3 h-3" />
+                        </button>
+                      </div>
+                    ) : (
+                      <div className="w-11 h-11 rounded-xl bg-[#FDF2F2] border border-dashed border-[#8E0B0B]/35 text-[#8E0B0B] flex items-center justify-center shrink-0">
+                        <Camera className="w-5 h-5" />
+                      </div>
+                    )}
+                    <label className="flex-1 inline-flex items-center justify-center gap-1.5 px-3 py-2.5 rounded-xl border border-[#E6DDD8] bg-[#FBF8F6] hover:bg-[#FDF2F2] text-xs font-bold text-[#8E0B0B] cursor-pointer transition-colors">
+                      <Upload className="w-3.5 h-3.5" />
+                      <span>{tPhoto ? t('পরিবর্তন', 'Change') : t('ছবি আপলোড', 'Upload')}</span>
+                      <input
+                        type="file"
+                        accept="image/*"
+                        className="hidden"
+                        onChange={async (e) => {
+                          const file = e.target.files?.[0];
+                          e.target.value = '';
+                          if (!file) return;
+                          try {
+                            setTPhoto(await compressImageFile(file));
+                          } catch {
+                            notify(t('ছবি পড়া যায়নি।', 'Failed to load image.'), 'error');
+                          }
+                        }}
+                      />
+                    </label>
+                  </div>
                 </div>
               </div>
 
@@ -617,6 +675,65 @@ export const PeoplePage: React.FC = () => {
                     className="futuristic-input w-full px-3.5 py-2.5 rounded-xl text-sm font-mono"
                   />
                 </div>
+                <div>
+                  <label className="block text-xs font-semibold text-slate-600 mb-1">
+                    {t('মোবাইল নম্বর', 'Phone Number')}
+                  </label>
+                  <input
+                    type="tel"
+                    value={cPhone}
+                    onChange={(e) => setCPhone(e.target.value)}
+                    placeholder="017xxxxxxxx"
+                    className="futuristic-input w-full px-3.5 py-2.5 rounded-xl text-sm font-mono tabular-nums"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold text-slate-600 mb-1">
+                    {t('সদস্যের ছবি (ঐচ্ছিক)', 'Member Photo (Optional)')}
+                  </label>
+                  <div className="flex items-center gap-3">
+                    {cPhoto ? (
+                      <div className="relative shrink-0">
+                        <img
+                          src={cPhoto}
+                          alt="Preview"
+                          className="w-11 h-11 rounded-xl object-cover border border-[#E6B94D]/60"
+                        />
+                        <button
+                          type="button"
+                          onClick={() => setCPhoto('')}
+                          aria-label={t('ছবি সরান', 'Remove photo')}
+                          className="absolute -top-1.5 -right-1.5 w-5 h-5 rounded-full bg-rose-600 text-white flex items-center justify-center cursor-pointer"
+                        >
+                          <X className="w-3 h-3" />
+                        </button>
+                      </div>
+                    ) : (
+                      <div className="w-11 h-11 rounded-xl bg-[#FFFBEB] border border-dashed border-[#E6B94D] text-[#92400E] flex items-center justify-center shrink-0">
+                        <Camera className="w-5 h-5" />
+                      </div>
+                    )}
+                    <label className="flex-1 inline-flex items-center justify-center gap-1.5 px-3 py-2.5 rounded-xl border border-[#E6B94D]/70 bg-[#FFFBEB] hover:bg-[#FEF3C7] text-xs font-bold text-[#78350F] cursor-pointer transition-colors">
+                      <Upload className="w-3.5 h-3.5" />
+                      <span>{cPhoto ? t('পরিবর্তন', 'Change') : t('ছবি আপলোড', 'Upload')}</span>
+                      <input
+                        type="file"
+                        accept="image/*"
+                        className="hidden"
+                        onChange={async (e) => {
+                          const file = e.target.files?.[0];
+                          e.target.value = '';
+                          if (!file) return;
+                          try {
+                            setCPhoto(await compressImageFile(file));
+                          } catch {
+                            notify(t('ছবি পড়া যায়নি।', 'Failed to load image.'), 'error');
+                          }
+                        }}
+                      />
+                    </label>
+                  </div>
+                </div>
               </div>
               <div className="flex flex-wrap items-center justify-end gap-2 pt-2 border-t border-[#E6DDD8]">
                 <button
@@ -648,15 +765,37 @@ export const PeoplePage: React.FC = () => {
                   key={c.id}
                   className="bg-[#FBF8F6] border border-[#E6DDD8] rounded-xl p-4 flex items-start justify-between gap-3"
                 >
-                  <div className="min-w-0">
-                    <div className="text-sm font-extrabold text-slate-900 truncate">
-                      {t(c.nameBn, c.nameEn)}
-                    </div>
-                    <div className="text-xs font-bold text-[#8E0B0B] mt-0.5">
-                      {t(c.positionBn, c.positionEn)}
-                    </div>
-                    <div className="text-xs font-mono text-slate-500 mt-1 tabular-nums">
-                      {c.term}
+                  <div className="flex items-start gap-3 min-w-0">
+                    {c.photo ? (
+                      <SafeImage
+                        src={c.photo}
+                        alt={t(c.nameBn, c.nameEn)}
+                        className="w-12 h-12 rounded-xl object-cover border border-[#E6B94D]/60 shrink-0"
+                      />
+                    ) : (
+                      <div className="w-12 h-12 rounded-xl bg-[#FFFBEB] border border-[#E6B94D]/60 text-[#78350F] flex items-center justify-center font-editorial font-extrabold text-sm shrink-0">
+                        {getInitials(c.nameEn)}
+                      </div>
+                    )}
+                    <div className="min-w-0">
+                      <div className="text-sm font-extrabold text-slate-900 truncate">
+                        {t(c.nameBn, c.nameEn)}
+                      </div>
+                      <div className="text-xs font-bold text-[#8E0B0B] mt-0.5">
+                        {t(c.positionBn, c.positionEn)}
+                      </div>
+                      <div className="text-xs font-mono text-slate-500 mt-1 tabular-nums">
+                        {c.term}
+                      </div>
+                      {c.phone && (
+                        <a
+                          href={`tel:${c.phone}`}
+                          className="inline-flex items-center gap-1 mt-1 text-xs font-mono font-bold text-[#8E0B0B] tabular-nums"
+                        >
+                          <Phone className="w-3 h-3 text-[#92400E]" />
+                          <span>{c.phone}</span>
+                        </a>
+                      )}
                     </div>
                   </div>
                   {isAdmin && (

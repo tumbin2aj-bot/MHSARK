@@ -2,6 +2,7 @@ import React, {useState} from 'react';
 import {
   Bell,
   Calendar,
+  Camera,
   Download,
   Eye,
   EyeOff,
@@ -11,6 +12,7 @@ import {
   Inbox,
   Lock,
   LogOut,
+  Phone,
   Plus,
   Printer,
   RotateCcw,
@@ -21,15 +23,18 @@ import {
   User,
   UserCheck,
   Users,
+  X,
 } from 'lucide-react';
 import {PageHeader} from '../components/PageHeader';
-import {SchoolCrest} from '../components/SchoolCrest';
+import {SafeImage, SchoolCrest} from '../components/SchoolCrest';
 import {SCHOOL_INFO} from '../data/assets';
 import {useSchool} from '../lib/store';
 import {
   classLabel,
+  compressImageFile,
   fmtNum,
   formatDate,
+  getInitials,
   groupLabel,
   makeSubject,
   sectionLabel,
@@ -153,9 +158,13 @@ export const PortalPage: React.FC = () => {
   const [noticeSummary, setNoticeSummary] = useState('');
   const [tNameBn, setTNameBn] = useState('');
   const [tSubBn, setTSubBn] = useState('');
+  const [tPhone, setTPhone] = useState('');
+  const [tPhoto, setTPhoto] = useState('');
   const [cNameBn, setCNameBn] = useState('');
   const [cPosBn, setCPosBn] = useState('');
   const [cTerm, setCTerm] = useState('২০২৫–২০২৭');
+  const [cPhone, setCPhone] = useState('');
+  const [cPhoto, setCPhoto] = useState('');
   const [evTitleBn, setEvTitleBn] = useState('');
   const [evDate, setEvDate] = useState(todayIso());
   const [gTitleBn, setGTitleBn] = useState('');
@@ -660,11 +669,14 @@ export const PortalPage: React.FC = () => {
                         qualification: 'M.A., B.Ed.',
                         department: 'general',
                         joinYear: new Date().getFullYear(),
-                        phone: SCHOOL_INFO.phoneDisplay,
+                        phone: tPhone.trim() || SCHOOL_INFO.phoneDisplay,
                         email: SCHOOL_INFO.email,
+                        photo: tPhoto || undefined,
                       });
                       setTNameBn('');
                       setTSubBn('');
+                      setTPhone('');
+                      setTPhoto('');
                       notify(t('শিক্ষক যুক্ত হয়েছে।', 'Teacher added.'), 'success');
                     }}
                     className="lg:col-span-4 glass-panel rounded-2xl p-5 space-y-3"
@@ -687,6 +699,56 @@ export const PortalPage: React.FC = () => {
                       placeholder={t('বিষয়', 'Subject')}
                       className="futuristic-input w-full px-3 py-2.5 rounded-xl text-sm"
                     />
+                    <input
+                      type="tel"
+                      value={tPhone}
+                      onChange={(e) => setTPhone(e.target.value)}
+                      placeholder={t('ফোন নম্বর (যেমন: 017xxxxxxxx)', 'Phone Number')}
+                      className="futuristic-input w-full px-3 py-2.5 rounded-xl text-sm font-mono tabular-nums"
+                    />
+                    <div className="flex items-center gap-3 pt-1">
+                      {tPhoto ? (
+                        <div className="relative shrink-0">
+                          <img
+                            src={tPhoto}
+                            alt="Preview"
+                            className="w-12 h-12 rounded-xl object-cover border border-[#E6DDD8]"
+                          />
+                          <button
+                            type="button"
+                            onClick={() => setTPhoto('')}
+                            aria-label={t('ছবি সরান', 'Remove photo')}
+                            className="absolute -top-1.5 -right-1.5 w-5 h-5 rounded-full bg-rose-600 text-white flex items-center justify-center cursor-pointer"
+                          >
+                            <X className="w-3 h-3" />
+                          </button>
+                        </div>
+                      ) : (
+                        <div className="w-12 h-12 rounded-xl bg-[#FDF2F2] border border-dashed border-[#8E0B0B]/35 text-[#8E0B0B] flex items-center justify-center shrink-0">
+                          <Camera className="w-5 h-5" />
+                        </div>
+                      )}
+                      <label className="flex-1 inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl border border-[#E6DDD8] bg-[#FBF8F6] hover:bg-[#FDF2F2] hover:border-[#8E0B0B]/40 text-xs font-bold text-[#8E0B0B] cursor-pointer transition-colors">
+                        <Upload className="w-3.5 h-3.5" />
+                        <span>{tPhoto ? t('ছবি পরিবর্তন করুন', 'Change Photo') : t('শিক্ষকের ছবি আপলোড', 'Upload Photo')}</span>
+                        <input
+                          type="file"
+                          accept="image/*"
+                          className="hidden"
+                          onChange={async (e) => {
+                            const file = e.target.files?.[0];
+                            e.target.value = '';
+                            if (!file) return;
+                            try {
+                              const compressed = await compressImageFile(file);
+                              setTPhoto(compressed);
+                            } catch {
+                              notify(t('ছবি পড়া যায়নি।', 'Failed to load image.'), 'error');
+                            }
+                          }}
+                        />
+                      </label>
+                    </div>
                     <button
                       type="submit"
                       className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#8E0B0B] hover:bg-[#6E0707] text-white text-xs font-extrabold cursor-pointer"
@@ -699,18 +761,42 @@ export const PortalPage: React.FC = () => {
                     {db.teachers.map((tch) => (
                       <div
                         key={tch.id}
-                        className="bg-white border border-[#E6DDD8] rounded-xl p-3.5 flex items-center justify-between gap-3"
+                        className="bg-white border border-[#E6DDD8] rounded-xl p-3 flex items-center justify-between gap-3"
                       >
-                        <span className="text-sm font-bold text-slate-900">
-                          {tch.nameBn} · <span className="text-slate-500 font-medium">{tch.subjectBn}</span>
-                        </span>
+                        <div className="flex items-center gap-3 min-w-0">
+                          {tch.photo ? (
+                            <SafeImage
+                              src={tch.photo}
+                              alt={tch.nameBn}
+                              className="w-10 h-10 rounded-xl object-cover border border-[#E6DDD8] shrink-0"
+                            />
+                          ) : (
+                            <div className="w-10 h-10 rounded-xl bg-[#FDF2F2] border border-[#8E0B0B]/25 text-[#8E0B0B] flex items-center justify-center font-editorial text-xs font-extrabold shrink-0">
+                              {getInitials(tch.nameEn)}
+                            </div>
+                          )}
+                          <div className="min-w-0">
+                            <div className="text-sm font-bold text-slate-900 truncate">
+                              {tch.nameBn} · <span className="text-slate-500 font-medium">{tch.subjectBn}</span>
+                            </div>
+                            {tch.phone && (
+                              <a
+                                href={`tel:${tch.phone}`}
+                                className="inline-flex items-center gap-1 text-xs font-mono text-[#8E0B0B] tabular-nums"
+                              >
+                                <Phone className="w-3 h-3" />
+                                <span>{tch.phone}</span>
+                              </a>
+                            )}
+                          </div>
+                        </div>
                         <button
                           type="button"
                           onClick={() => {
                             deleteTeacher(tch.id);
                             notify(t('শিক্ষক মুছে ফেলা হয়েছে।', 'Teacher removed.'), 'info');
                           }}
-                          className="p-1.5 rounded-lg text-rose-700 hover:bg-rose-500/15 cursor-pointer"
+                          className="p-1.5 rounded-lg text-rose-700 hover:bg-rose-500/15 cursor-pointer shrink-0"
                           aria-label={t('শিক্ষক মুছুন', 'Delete teacher')}
                         >
                           <Trash2 className="w-4 h-4" />
@@ -732,9 +818,13 @@ export const PortalPage: React.FC = () => {
                         positionBn: cPosBn.trim() || 'সদস্য',
                         positionEn: cPosBn.trim() || 'Member',
                         term: cTerm.trim() || '২০২৫–২০২৭',
+                        phone: cPhone.trim() || undefined,
+                        photo: cPhoto || undefined,
                       });
                       setCNameBn('');
                       setCPosBn('');
+                      setCPhone('');
+                      setCPhoto('');
                       notify(t('কমিটি সদস্য যুক্ত হয়েছে।', 'Committee member added.'), 'success');
                     }}
                     className="lg:col-span-4 glass-panel rounded-2xl p-5 space-y-3"
@@ -759,12 +849,62 @@ export const PortalPage: React.FC = () => {
                       className="futuristic-input w-full px-3 py-2.5 rounded-xl text-sm"
                     />
                     <input
+                      type="tel"
+                      value={cPhone}
+                      onChange={(e) => setCPhone(e.target.value)}
+                      placeholder={t('ফোন নম্বর (যেমন: 017xxxxxxxx)', 'Phone Number')}
+                      className="futuristic-input w-full px-3 py-2.5 rounded-xl text-sm font-mono tabular-nums"
+                    />
+                    <input
                       type="text"
                       value={cTerm}
                       onChange={(e) => setCTerm(e.target.value)}
                       placeholder="২০২৫–২০২৭"
                       className="futuristic-input w-full px-3 py-2.5 rounded-xl text-sm font-mono"
                     />
+                    <div className="flex items-center gap-3 pt-1">
+                      {cPhoto ? (
+                        <div className="relative shrink-0">
+                          <img
+                            src={cPhoto}
+                            alt="Preview"
+                            className="w-12 h-12 rounded-xl object-cover border border-[#E6B94D]/60"
+                          />
+                          <button
+                            type="button"
+                            onClick={() => setCPhoto('')}
+                            aria-label={t('ছবি সরান', 'Remove photo')}
+                            className="absolute -top-1.5 -right-1.5 w-5 h-5 rounded-full bg-rose-600 text-white flex items-center justify-center cursor-pointer"
+                          >
+                            <X className="w-3 h-3" />
+                          </button>
+                        </div>
+                      ) : (
+                        <div className="w-12 h-12 rounded-xl bg-[#FFFBEB] border border-dashed border-[#E6B94D] text-[#92400E] flex items-center justify-center shrink-0">
+                          <Camera className="w-5 h-5" />
+                        </div>
+                      )}
+                      <label className="flex-1 inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl border border-[#E6B94D]/70 bg-[#FFFBEB] hover:bg-[#FEF3C7] text-xs font-bold text-[#78350F] cursor-pointer transition-colors">
+                        <Upload className="w-3.5 h-3.5" />
+                        <span>{cPhoto ? t('ছবি পরিবর্তন করুন', 'Change Photo') : t('সদস্যের ছবি আপলোড', 'Upload Photo')}</span>
+                        <input
+                          type="file"
+                          accept="image/*"
+                          className="hidden"
+                          onChange={async (e) => {
+                            const file = e.target.files?.[0];
+                            e.target.value = '';
+                            if (!file) return;
+                            try {
+                              const compressed = await compressImageFile(file);
+                              setCPhoto(compressed);
+                            } catch {
+                              notify(t('ছবি পড়া যায়নি।', 'Failed to load image.'), 'error');
+                            }
+                          }}
+                        />
+                      </label>
+                    </div>
                     <button
                       type="submit"
                       className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#E6B94D] hover:bg-[#D4A437] text-[#1A1002] text-xs font-extrabold cursor-pointer"
@@ -777,12 +917,34 @@ export const PortalPage: React.FC = () => {
                     {db.committee.map((cm) => (
                       <div
                         key={cm.id}
-                        className="bg-white border border-[#E6DDD8] rounded-xl p-3.5 flex items-center justify-between gap-3"
+                        className="bg-white border border-[#E6DDD8] rounded-xl p-3 flex items-center justify-between gap-3"
                       >
-                        <div className="min-w-0">
-                          <div className="text-sm font-bold text-slate-900 truncate">{cm.nameBn}</div>
-                          <div className="text-xs text-slate-500">
-                            {cm.positionBn} · <span className="font-mono">{cm.term}</span>
+                        <div className="flex items-center gap-3 min-w-0">
+                          {cm.photo ? (
+                            <SafeImage
+                              src={cm.photo}
+                              alt={cm.nameBn}
+                              className="w-10 h-10 rounded-xl object-cover border border-[#E6B94D]/50 shrink-0"
+                            />
+                          ) : (
+                            <div className="w-10 h-10 rounded-xl bg-[#FFFBEB] border border-[#E6B94D]/60 text-[#78350F] flex items-center justify-center font-editorial text-xs font-extrabold shrink-0">
+                              {getInitials(cm.nameEn)}
+                            </div>
+                          )}
+                          <div className="min-w-0">
+                            <div className="text-sm font-bold text-slate-900 truncate">{cm.nameBn}</div>
+                            <div className="text-xs text-slate-500">
+                              {cm.positionBn} · <span className="font-mono">{cm.term}</span>
+                            </div>
+                            {cm.phone && (
+                              <a
+                                href={`tel:${cm.phone}`}
+                                className="inline-flex items-center gap-1 text-xs font-mono text-[#8E0B0B] tabular-nums"
+                              >
+                                <Phone className="w-3 h-3" />
+                                <span>{cm.phone}</span>
+                              </a>
+                            )}
                           </div>
                         </div>
                         <button
@@ -791,7 +953,7 @@ export const PortalPage: React.FC = () => {
                             deleteCommitteeMember(cm.id);
                             notify(t('কমিটি সদস্য মুছে ফেলা হয়েছে।', 'Committee member removed.'), 'info');
                           }}
-                          className="p-1.5 rounded-lg text-rose-700 hover:bg-rose-500/15 cursor-pointer"
+                          className="p-1.5 rounded-lg text-rose-700 hover:bg-rose-500/15 cursor-pointer shrink-0"
                           aria-label={t('সদস্য মুছুন', 'Delete member')}
                         >
                           <Trash2 className="w-4 h-4" />
