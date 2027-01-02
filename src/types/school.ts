@@ -1,6 +1,6 @@
 export type Language = 'bn' | 'en';
 
-export type UserRole = 'student' | 'guardian' | 'teacher' | 'admin';
+export type UserRole = 'admin' | 'ict' | 'office' | 'teacher' | 'student' | 'guardian';
 
 export type NoticeCategory = 'exam' | 'admission' | 'holiday' | 'academic' | 'general';
 
@@ -24,12 +24,15 @@ export interface Notice {
 
 export interface Teacher {
   id: string;
+  serialNo?: string;
   nameBn: string;
   nameEn: string;
   roleBn: string;
   roleEn: string;
   subjectBn: string;
   subjectEn: string;
+  indexNo?: string;
+  joiningDate?: string;
   qualification: string;
   department: 'administration' | 'science' | 'humanities' | 'business' | 'general' | 'staff';
   joinYear: number;

@@ -66,9 +66,27 @@ function loadDatabase(): SchoolDatabase {
       ...parsed,
       settings: {...seed.settings, ...(parsed.settings ?? {})},
     };
+    const FACULTY_MIGRATION_KEY = 'mhs_faculty_real_v2';
+    const hasMigratedFaculty = localStorage.getItem(FACULTY_MIGRATION_KEY) === '1';
+    const isLegacyDemoFaculty =
+      !hasMigratedFaculty &&
+      merged.teachers.some((tch) => tch.id === 't-1' && !tch.indexNo);
+
+    if (isLegacyDemoFaculty) {
+      try {
+        localStorage.setItem(FACULTY_MIGRATION_KEY, '1');
+      } catch {
+        // ignore storage errors
+      }
+    }
+
+    const finalTeachers = isLegacyDemoFaculty
+      ? seed.teachers
+      : merged.teachers.map((tch) => ({...tch, photo: fixImageUrl(tch.photo)}));
+
     return {
       ...merged,
-      teachers: merged.teachers.map((tch) => ({...tch, photo: fixImageUrl(tch.photo)})),
+      teachers: finalTeachers,
       events: merged.events.map((ev) => ({...ev, image: fixImageUrl(ev.image)})),
       gallery: merged.gallery.map((g) => ({...g, image: fixImageUrl(g.image) ?? '/assets/futuristic_campus_2046.jpg'})),
     };
@@ -105,6 +123,8 @@ interface SchoolContextValue {
   addNotice: (notice: Omit<Notice, 'id'>) => void;
   deleteNotice: (id: string) => void;
   addTeacher: (teacher: Omit<Teacher, 'id'>) => void;
+  updateTeacher: (id: string, patch: Partial<Teacher>) => void;
+  updateTeacherPhoto: (id: string, photo: string | undefined) => void;
   deleteTeacher: (id: string) => void;
   addCommitteeMember: (member: Omit<CommitteeMember, 'id'>) => void;
   deleteCommitteeMember: (id: string) => void;
@@ -162,9 +182,19 @@ export const SchoolProvider: React.FC<{children: React.ReactNode}> = ({children}
       const raw = localStorage.getItem(SESSION_KEY);
       if (!raw) return null;
       const parsed = JSON.parse(raw) as StoredSession;
-      if (parsed.expiresAt > Date.now()) return parsed.user;
-      localStorage.removeItem(SESSION_KEY);
-      return null;
+      if (parsed.expiresAt <= Date.now()) {
+        localStorage.removeItem(SESSION_KEY);
+        return null;
+      }
+      if (
+        parsed.user.nameBn === 'তানভীর আহমেদ' ||
+        parsed.user.subtitleBn.includes('তানভীর আহমেদ') ||
+        parsed.user.nameBn === 'মো. সাইফুল ইসলাম'
+      ) {
+        localStorage.removeItem(SESSION_KEY);
+        return null;
+      }
+      return parsed.user;
     } catch {
       return null;
     }
@@ -307,6 +337,27 @@ export const SchoolProvider: React.FC<{children: React.ReactNode}> = ({children}
       }));
     },
     [user]
+  );
+
+  const updateTeacher = useCallback(
+    (id: string, patch: Partial<Teacher>) => {
+      setDb((prev) => ({
+        ...prev,
+        teachers: prev.teachers.map((item) => (item.id === id ? {...item, ...patch} : item)),
+        auditLogs: appendLog(prev, `শিক্ষকের তথ্য হালনাগাদ (${id})`),
+      }));
+    },
+    [user]
+  );
+
+  const updateTeacherPhoto = useCallback(
+    (id: string, photo: string | undefined) => {
+      setDb((prev) => ({
+        ...prev,
+        teachers: prev.teachers.map((item) => (item.id === id ? {...item, photo} : item)),
+      }));
+    },
+    []
   );
 
   const deleteTeacher = useCallback(
@@ -702,6 +753,8 @@ export const SchoolProvider: React.FC<{children: React.ReactNode}> = ({children}
         addNotice,
         deleteNotice,
         addTeacher,
+        updateTeacher,
+        updateTeacherPhoto,
         deleteTeacher,
         addCommitteeMember,
         deleteCommitteeMember,

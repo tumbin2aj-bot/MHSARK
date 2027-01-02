@@ -1,4 +1,4 @@
-import React, {useState} from 'react';
+import React, {useEffect, useState} from 'react';
 import {CheckCircle2, FileCheck2, Phone, Printer, Search, UserPlus} from 'lucide-react';
 import {PageHeader} from '../components/PageHeader';
 import {ADMISSION_SEATS} from '../data/academics';
@@ -8,8 +8,18 @@ import {classLabel, fmtNum, formatDate, groupLabel, sectionLabel} from '../lib/u
 import {AdmissionApplication} from '../types/school';
 
 export const AdmissionPage: React.FC = () => {
-  const {db, lang, t, submitAdmission, setPreviewDoc, notify} = useSchool();
-  const [tab, setTab] = useState<'apply' | 'track' | 'seats'>('apply');
+  const {db, lang, t, route, submitAdmission, setPreviewDoc, notify} = useSchool();
+  const [tab, setTab] = useState<'apply' | 'track' | 'seats'>(() => {
+    const tParam = new URLSearchParams(route.split('?')[1] || '').get('tab');
+    return tParam === 'track' || tParam === 'seats' ? tParam : 'apply';
+  });
+
+  useEffect(() => {
+    const tParam = new URLSearchParams(route.split('?')[1] || '').get('tab');
+    if (tParam === 'apply' || tParam === 'track' || tParam === 'seats') {
+      setTab(tParam);
+    }
+  }, [route]);
 
   const [studentNameBn, setStudentNameBn] = useState('');
   const [studentNameEn, setStudentNameEn] = useState('');

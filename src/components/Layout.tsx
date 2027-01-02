@@ -31,11 +31,10 @@ const NAV_GROUPS: MenuGroup[] = [
     bn: 'আমাদের সম্পর্কে',
     en: 'About Us',
     items: [
-      {bn: 'বিদ্যালয় পরিচিতি', en: 'About School', path: '/about'},
-      {bn: 'শিক্ষক ও কমিটি', en: 'Faculty & Committee', path: '/people'},
-      {bn: 'জিও ফেন্সিং', en: 'Geo Fencing', path: '/geofence'},
-      {bn: 'ভিজিটর লগ', en: 'Visitor Logs', path: '/visitors'},
-      {bn: 'যোগাযোগ', en: 'Contact Office', path: '/contact'},
+      {bn: 'ইতিহাস ও প্রাতিষ্ঠানিক তথ্য', en: 'History & School Profile', path: '/about'},
+      {bn: 'শিক্ষকমণ্ডলী ও পরিচালনা পর্ষদ', en: 'Faculty & Committee', path: '/people'},
+      {bn: 'যোগাযোগ ও ঠিকানা', en: 'Contact & Location', path: '/contact'},
+      {bn: 'জিজ্ঞাসা (FAQ)', en: 'FAQ', path: '/faq'},
     ],
   },
   {
@@ -45,8 +44,8 @@ const NAV_GROUPS: MenuGroup[] = [
     items: [
       {bn: 'ক্লাস রুটিন (Timetable)', en: 'Timetable', path: '/academics'},
       {bn: 'উপস্থিতি (Attendance)', en: 'Attendance', path: '/attendance'},
+      {bn: 'জিও ফেন্সিং', en: 'Geo Fencing', path: '/geofence'},
       {bn: 'হোমওয়ার্ক ও আইডি কার্ড', en: 'Homework & ID Card', path: '/homework'},
-      {bn: 'MCQ / OMR চেকার', en: 'MCQ / OMR Checker', path: '/mcq'},
     ],
   },
   {
@@ -56,7 +55,6 @@ const NAV_GROUPS: MenuGroup[] = [
     items: [
       {bn: 'নোটিশ বোর্ড', en: 'Notice Board', path: '/notices'},
       {bn: 'ডাউনলোড ও ফরম', en: 'Downloads & Forms', path: '/downloads'},
-      {bn: 'জিজ্ঞাসা (FAQ)', en: 'FAQ', path: '/faq'},
     ],
   },
   {
@@ -64,8 +62,8 @@ const NAV_GROUPS: MenuGroup[] = [
     bn: 'ভর্তি',
     en: 'Admission',
     items: [
-      {bn: 'অনলাইন ভর্তি আবেদন', en: 'Online Admission', path: '/admission'},
-      {bn: 'ভর্তি নির্দেশিকা ও তথ্য', en: 'Admission Guidelines', path: '/'},
+      {bn: 'অনলাইন ভর্তি আবেদন', en: 'Online Admission', path: '/admission?tab=apply'},
+      {bn: 'ভর্তি নির্দেশিকা ও আসন', en: 'Guidelines & Seats', path: '/admission?tab=seats'},
     ],
   },
   {
@@ -83,7 +81,7 @@ const NAV_GROUPS: MenuGroup[] = [
     en: 'Achievements',
     items: [
       {bn: 'ফলাফল ও GPA নম্বরপত্র', en: 'Results & GPA', path: '/results'},
-      {bn: 'MCQ মডেল টেস্ট', en: 'MCQ Model Tests', path: '/mcq'},
+      {bn: 'MCQ / OMR মডেল টেস্ট', en: 'MCQ / OMR Model Tests', path: '/mcq'},
     ],
   },
   {
@@ -91,10 +89,13 @@ const NAV_GROUPS: MenuGroup[] = [
     bn: 'ফি ও পোর্টাল',
     en: 'Fees & Portal',
     items: [
-      {bn: 'স্কুল অটোমেশন ও ফি জমা', en: 'School Automation & Fees', path: '/fees'},
-      {bn: 'সংরক্ষিত রসিদ ও বকেয়া', en: 'Receipts & Due Ledger', path: '/fees'},
-      {bn: 'বিদ্যালয় অ্যাডমিন (প্রধান শিক্ষক)', en: 'School Admin (Headmaster)', path: '/portal'},
-      {bn: 'শিক্ষক ও শিক্ষার্থী পোর্টাল', en: 'Teacher & Student Portal', path: '/portal'},
+      {bn: 'বেতন, পরীক্ষা ফি ও রসিদ', en: 'Fees, Dues & Receipts', path: '/fees'},
+      {bn: 'ভিজিটর লগ (Gate Register)', en: 'Visitor Logs', path: '/visitors'},
+      {bn: 'বিদ্যালয় অ্যাডমিন (প্রধান শিক্ষক)', en: 'School Admin (Headmaster)', path: '/portal?role=admin'},
+      {bn: 'কম্পিউটার শিক্ষক / অপারেটর', en: 'ICT / Portal Operator', path: '/portal?role=ict'},
+      {bn: 'অফিস ও হিসাব শাখা', en: 'Office & Accounts', path: '/portal?role=office'},
+      {bn: 'শিক্ষক পোর্টাল', en: 'Teacher Portal', path: '/portal?role=teacher'},
+      {bn: 'শিক্ষার্থী ও অভিভাবক পোর্টাল', en: 'Student & Guardian Portal', path: '/portal?role=student'},
       {bn: 'গুগল ড্রাইভ (Google Drive)', en: 'Google Drive', path: '/drive'},
     ],
   },
@@ -365,15 +366,16 @@ export const Layout: React.FC<{children: React.ReactNode}> = ({children}) => {
                       />
                     </button>
                     {isExpanded && group.items && (
-                      <div className="pl-4 pb-2 space-y-1 border-l border-[#E6B94D]/50 ml-1">
+                      <div className="bg-[#760303] border border-[#E6B94D]/45 rounded-xl px-3.5 py-2 my-1.5 space-y-1">
                         {group.items.map((sub) => (
                           <button
                             key={sub.bn}
                             type="button"
                             onClick={() => handleNav(sub.path)}
-                            className="block w-full text-left py-1.5 text-sm text-white/90 hover:text-[#FDE68A] cursor-pointer"
+                            className="flex items-center gap-2 w-full text-left py-2 text-sm font-semibold text-white/95 hover:text-[#FDE68A] border-b border-white/10 last:border-b-0 cursor-pointer"
                           >
-                            {t(sub.bn, sub.en)}
+                            <span className="w-1.5 h-1.5 rounded-full bg-[#FDE68A] shrink-0" aria-hidden="true" />
+                            <span>{t(sub.bn, sub.en)}</span>
                           </button>
                         ))}
                       </div>
@@ -394,9 +396,10 @@ export const Layout: React.FC<{children: React.ReactNode}> = ({children}) => {
             {NAV_GROUPS.map((group) => {
               const hasItems = Boolean(group.items && group.items.length > 0);
               const isOpen = openDesktopMenu === group.id;
+              const currentPath = route.split('?')[0];
               const isActive =
-                group.path === route ||
-                (group.items?.some((item) => item.path === route) ?? false);
+                (group.path ? group.path.split('?')[0] === currentPath : false) ||
+                (group.items?.some((item) => item.path.split('?')[0] === currentPath) ?? false);
               return (
                 <div
                   key={group.id}
@@ -491,14 +494,16 @@ export const Layout: React.FC<{children: React.ReactNode}> = ({children}) => {
               <ul className="space-y-2 text-sm text-white/90">
                 {[
                   {path: '/fees', bn: 'স্কুল অটোমেশন ও ফি', en: 'School Automation & Fees'},
-                  {path: '/portal', bn: 'বিদ্যালয় অ্যাডমিন (প্রধান শিক্ষক)', en: 'School Admin (Headmaster)'},
+                  {path: '/portal?role=admin', bn: 'বিদ্যালয় অ্যাডমিন (প্রধান শিক্ষক)', en: 'School Admin (Headmaster)'},
+                  {path: '/portal?role=ict', bn: 'কম্পিউটার শিক্ষক / অপারেটর', en: 'ICT / Portal Operator'},
+                  {path: '/portal?role=office', bn: 'অফিস ও হিসাব শাখা', en: 'Office & Accounts'},
                   {path: '/academics', bn: 'ক্লাস রুটিন (Timetable)', en: 'Timetable'},
                   {path: '/attendance', bn: 'উপস্থিতি (Attendance)', en: 'Attendance'},
                   {path: '/people', bn: 'শিক্ষক ও কমিটি', en: 'Faculty & Committee'},
                   {path: '/results', bn: 'ফলাফল ও GPA', en: 'Results & GPA'},
                   {path: '/drive', bn: 'গুগল ড্রাইভ (Google Drive)', en: 'Google Drive'},
                 ].map((item) => (
-                  <li key={item.path}>
+                  <li key={item.bn}>
                     <button
                       type="button"
                       onClick={() => handleNav(item.path)}

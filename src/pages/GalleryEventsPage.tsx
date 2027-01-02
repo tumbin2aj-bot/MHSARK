@@ -168,7 +168,7 @@ const EventGalleryContent: React.FC<{defaultTab: 'events' | 'gallery'}> = ({defa
                   <div className="flex-1 min-w-0 space-y-1">
                     <div className="flex items-start justify-between gap-2">
                       <h2 className="text-base font-extrabold text-slate-900">{t(ev.titleBn, ev.titleEn)}</h2>
-                      {user?.role === 'admin' && (
+                      {(user?.role === 'admin' || user?.role === 'ict') && (
                         <button
                           type="button"
                           onClick={() => {

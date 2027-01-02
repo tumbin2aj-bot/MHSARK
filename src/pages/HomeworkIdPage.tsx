@@ -323,14 +323,14 @@ export const HomeworkIdPage: React.FC = () => {
   // Digital ID Card editable draft (persisted in localStorage)
   const defaultDraft = useMemo<IdCardDraft>(
     () => ({
-      nameBn: user?.nameBn ?? 'তানভীর আহমেদ',
-      nameEn: user?.nameEn ?? 'Tanvir Ahmed',
-      admissionNo: 'ADM107301',
+      nameBn: user?.role === 'student' && user.classLevel && user.roll ? user.nameBn : '',
+      nameEn: user?.role === 'student' && user.classLevel && user.roll ? user.nameEn : '',
+      admissionNo: '',
       classLevel: (user?.classLevel as IdCardDraft['classLevel']) || '10',
       section: (user?.section as IdCardDraft['section']) || 'ক',
-      roll: user?.roll ?? '101',
-      bloodGroup: 'O+',
-      phone: SCHOOL_INFO.phoneDisplay,
+      roll: user?.roll ?? '',
+      bloodGroup: '',
+      phone: '',
       validThru: 'Dec 2027',
       photo: '',
     }),

@@ -1,4 +1,4 @@
-import React, {useState} from 'react';
+import React, {useEffect, useMemo, useState} from 'react';
 import {
   Bell,
   Calendar,
@@ -41,74 +41,118 @@ import {
   summarizeResult,
   todayIso,
 } from '../lib/utils';
-import {PortalUser} from '../types/school';
+import {PortalUser, UserRole} from '../types/school';
 
-const DEMO_ACCOUNTS: {username: string; pass: string; user: PortalUser}[] = [
+const PASSWORDS_STORAGE_KEY = 'mhs_portal_passwords_v1';
+
+const DEFAULT_PASSWORDS: Record<string, string> = {
+  admin: 'mhs107335',
+  ict: 'ict107335',
+  office: 'off107335',
+  teacher: 'mhs123',
+  student: 'std123',
+};
+
+const PORTAL_ACCOUNTS: {
+  username: string;
+  defaultPass: string;
+  roleTitleBn: string;
+  roleTitleEn: string;
+  user: PortalUser;
+}[] = [
   {
     username: 'admin',
-    pass: 'mhs107335',
+    defaultPass: DEFAULT_PASSWORDS.admin,
+    roleTitleBn: 'অ্যাডমিন / প্রধান শিক্ষক',
+    roleTitleEn: 'Admin / Headmaster',
     user: {
       id: 'u-admin',
       username: 'admin',
       role: 'admin',
-      nameBn: 'বিদ্যালয় অ্যাডমিন (প্রধান শিক্ষক)',
-      nameEn: 'Principal / Admin',
-      subtitleBn: 'অ্যাডমিন ও ব্যবস্থাপনা প্যানেল',
-      subtitleEn: 'Administration & Control',
+      nameBn: 'মোঃ শাহাব উদ্দিন',
+      nameEn: 'Md. Shahab Uddin',
+      subtitleBn: 'বিদ্যালয় অ্যাডমিন · প্রধান শিক্ষক (ভারপ্রাপ্ত)',
+      subtitleEn: 'School Admin · Head Teacher (Acting)',
+    },
+  },
+  {
+    username: 'ict',
+    defaultPass: DEFAULT_PASSWORDS.ict,
+    roleTitleBn: 'কম্পিউটার শিক্ষক / অপারেটর',
+    roleTitleEn: 'ICT Teacher / Operator',
+    user: {
+      id: 'u-ict',
+      username: 'ict',
+      role: 'ict',
+      nameBn: 'আবদুর রহমান',
+      nameEn: 'Abdur Rahman',
+      subtitleBn: 'তথ্য ও যোগাযোগ প্রযুক্তি · পোর্টাল অপারেটর',
+      subtitleEn: 'ICT · Portal Operator',
+    },
+  },
+  {
+    username: 'office',
+    defaultPass: DEFAULT_PASSWORDS.office,
+    roleTitleBn: 'অফিস ও হিসাব শাখা',
+    roleTitleEn: 'Office & Accounts',
+    user: {
+      id: 'u-office',
+      username: 'office',
+      role: 'office',
+      nameBn: 'এস.এম ছায়েফ উল্যা',
+      nameEn: 'S.M. Sayef Ullah',
+      subtitleBn: 'অফিস সহকারী কাম-হিসাব সহকারী',
+      subtitleEn: 'Office Assistant-cum-Accountant',
     },
   },
   {
     username: 'teacher',
-    pass: 'mhs123',
+    defaultPass: DEFAULT_PASSWORDS.teacher,
+    roleTitleBn: 'শিক্ষক পোর্টাল (সকল শিক্ষক)',
+    roleTitleEn: 'Teacher Portal (All Faculty)',
     user: {
       id: 'u-teacher',
       username: 'teacher',
       role: 'teacher',
-      nameBn: 'মো. সাইফুল ইসলাম',
-      nameEn: 'Md. Saiful Islam',
-      subtitleBn: 'সহকারী শিক্ষক (গণিত)',
-      subtitleEn: 'Assistant Teacher',
+      nameBn: 'শিক্ষক পোর্টাল',
+      nameEn: 'Teacher Portal',
+      subtitleBn: 'সকল শিক্ষকের জন্য · তালিকা থেকে নাম বাছাই করুন',
+      subtitleEn: 'For all faculty · pick your name inside',
     },
   },
   {
-    username: 'student101',
-    pass: 'mhs123',
+    username: 'student',
+    defaultPass: DEFAULT_PASSWORDS.student,
+    roleTitleBn: 'শিক্ষার্থী ও অভিভাবক পোর্টাল',
+    roleTitleEn: 'Student & Guardian Portal',
     user: {
       id: 'u-student',
-      username: 'student101',
+      username: 'student',
       role: 'student',
-      nameBn: 'তানভীর আহমেদ',
-      nameEn: 'Tanvir Ahmed',
-      subtitleBn: '১০ম শ্রেণি · শাখা ক (বিজ্ঞান) · রোল ১০১',
-      subtitleEn: 'Class 10 · Sec A (Science) · Roll 101',
-      classLevel: '10',
-      section: 'ক',
-      roll: '101',
-    },
-  },
-  {
-    username: 'guardian101',
-    pass: 'mhs123',
-    user: {
-      id: 'u-guardian',
-      username: 'guardian101',
-      role: 'guardian',
-      nameBn: 'মো. রফিকুল ইসলাম',
-      nameEn: 'Md. Rafiqul Islam',
-      subtitleBn: 'অভিভাবক (তানভীর আহমেদ · রোল ১০১)',
-      subtitleEn: 'Guardian (Tanvir Ahmed)',
-      classLevel: '10',
-      section: 'ক',
-      roll: '101',
+      nameBn: 'শিক্ষার্থী ও অভিভাবক পোর্টাল',
+      nameEn: 'Student & Guardian Portal',
+      subtitleBn: 'শিক্ষার্থীর নাম এখনো যুক্ত করা হয়নি',
+      subtitleEn: 'Student profile not added yet',
     },
   },
 ];
+
+function loadPasswords(): Record<string, string> {
+  try {
+    const raw = localStorage.getItem(PASSWORDS_STORAGE_KEY);
+    if (!raw) return {...DEFAULT_PASSWORDS};
+    return {...DEFAULT_PASSWORDS, ...(JSON.parse(raw) as Record<string, string>)};
+  } catch {
+    return {...DEFAULT_PASSWORDS};
+  }
+}
 
 export const PortalPage: React.FC = () => {
   const {
     db,
     lang,
     t,
+    route,
     user,
     loginDemo,
     logout,
@@ -118,6 +162,7 @@ export const PortalPage: React.FC = () => {
     addNotice,
     deleteNotice,
     addTeacher,
+    updateTeacherPhoto,
     deleteTeacher,
     addCommitteeMember,
     deleteCommitteeMember,
@@ -134,11 +179,29 @@ export const PortalPage: React.FC = () => {
     resetDemoData,
   } = useSchool();
 
-  const [username, setUsername] = useState('student101');
-  const [password, setPassword] = useState('mhs123');
+  const requestedRole = useMemo<UserRole | null>(() => {
+    const queryStr = route.split('?')[1] || '';
+    const r = new URLSearchParams(queryStr).get('role');
+    if (r === 'admin' || r === 'ict' || r === 'office' || r === 'teacher' || r === 'student') return r;
+    return null;
+  }, [route]);
+
+  const [passwords, setPasswords] = useState<Record<string, string>>(() => loadPasswords());
+  const [username, setUsername] = useState(() => requestedRole ?? '');
+  const [password, setPassword] = useState('');
   const [showPass, setShowPass] = useState(false);
   const [rememberMe, setRememberMe] = useState(true);
   const [acceptedTerms, setAcceptedTerms] = useState(true);
+  const [selectedTeacherId, setSelectedTeacherId] = useState('');
+  const [dismissRolePrompt, setDismissRolePrompt] = useState(false);
+
+  useEffect(() => {
+    setDismissRolePrompt(false);
+    if (requestedRole) {
+      setUsername(requestedRole);
+      setPassword('');
+    }
+  }, [requestedRole]);
 
   const [markNameBn, setMarkNameBn] = useState('');
   const [markClass, setMarkClass] = useState<'6' | '7' | '8' | '9' | '10'>('9');
@@ -156,10 +219,14 @@ export const PortalPage: React.FC = () => {
   const [noticeTitle, setNoticeTitle] = useState('');
   const [noticeMemo, setNoticeMemo] = useState('মুউবি/নোটিশ/২০২৬/৫০');
   const [noticeSummary, setNoticeSummary] = useState('');
+  const [tSerial, setTSerial] = useState('');
   const [tNameBn, setTNameBn] = useState('');
   const [tSubBn, setTSubBn] = useState('');
-  const [tPhone, setTPhone] = useState('');
+  const [tIndexNo, setTIndexNo] = useState('');
+  const [tJoiningDate, setTJoiningDate] = useState('');
   const [tPhoto, setTPhoto] = useState('');
+  const [onlyEmptyBulk, setOnlyEmptyBulk] = useState(true);
+  const [isBulkUploading, setIsBulkUploading] = useState(false);
   const [cNameBn, setCNameBn] = useState('');
   const [cPosBn, setCPosBn] = useState('');
   const [cTerm, setCTerm] = useState('২০২৫–২০২৭');
@@ -170,29 +237,105 @@ export const PortalPage: React.FC = () => {
   const [gTitleBn, setGTitleBn] = useState('');
   const [gImageData, setGImageData] = useState('');
 
+  const savePassword = (key: string, nextPass: string) => {
+    const trimmed = nextPass.trim();
+    if (!trimmed) {
+      notify(t('পাসওয়ার্ড খালি রাখা যাবে না।', 'Password cannot be empty.'), 'error');
+      return;
+    }
+    setPasswords((prev) => {
+      const updated = {...prev, [key]: trimmed};
+      try {
+        localStorage.setItem(PASSWORDS_STORAGE_KEY, JSON.stringify(updated));
+      } catch {
+        // ignore storage errors
+      }
+      return updated;
+    });
+    notify(t(`${key} পাসওয়ার্ড হালনাগাদ হয়েছে।`, `Password updated for ${key}.`), 'success');
+  };
+
+  const resetPasswords = () => {
+    setPasswords({...DEFAULT_PASSWORDS});
+    try {
+      localStorage.removeItem(PASSWORDS_STORAGE_KEY);
+    } catch {
+      // ignore storage errors
+    }
+    notify(t('সব পাসওয়ার্ড পূর্বের অবস্থায় ফিরে গেছে।', 'Default passwords restored.'), 'info');
+  };
+
   const handleLogin = (e: React.FormEvent) => {
     e.preventDefault();
     if (!acceptedTerms) {
       notify(t('শর্তাবলী ও গোপনীয়তা নীতিতে টিক চিহ্ন দিন।', 'Please accept Terms & Privacy Policy.'), 'error');
       return;
     }
-    const match = DEMO_ACCOUNTS.find((a) => a.username === username.trim() && a.pass === password.trim());
+    const normalizedUser = username.trim().toLowerCase();
+    const match = PORTAL_ACCOUNTS.find((a) => {
+      const validPass = passwords[a.username] ?? a.defaultPass;
+      return a.username.toLowerCase() === normalizedUser && validPass === password.trim();
+    });
     if (!match) {
-      notify(t('ভুল ইউজারনেম বা পাসওয়ার্ড। নিচের দ্রুত লগইন ব্যবহার করুন।', 'Invalid credentials.'), 'error');
+      notify(t('ভুল ইউজারনেম বা পাসওয়ার্ড। সঠিক তথ্য দিন অথবা নিচের কার্ডে ট্যাপ করুন।', 'Invalid credentials.'), 'error');
       return;
     }
+    setDismissRolePrompt(true);
     loginDemo(match.user);
   };
 
-  if (!user) {
+  const roleMismatch =
+    Boolean(user && requestedRole && !dismissRolePrompt && user.role !== requestedRole);
+  const targetAccount = requestedRole
+    ? PORTAL_ACCOUNTS.find((a) => a.username === requestedRole)
+    : undefined;
+
+  if (!user || roleMismatch) {
     return (
       <div className="bg-app-doodle min-h-[82vh]">
         <PageHeader
-          titleBn="লগইন পোর্টাল (Login)"
-          titleEn="Smart School Login"
-          subtitleBn="আপনার স্মার্ট ক্যাম্পাস অ্যাকাউন্টে প্রবেশ করুন"
-          subtitleEn="Your Gateway to a Smarter Institute Experience"
+          titleBn={targetAccount ? `${targetAccount.roleTitleBn} লগইন` : 'লগইন পোর্টাল (Login)'}
+          titleEn={targetAccount ? `${targetAccount.roleTitleEn} Login` : 'Smart School Login'}
+          subtitleBn={
+            targetAccount
+              ? `${targetAccount.user.nameBn} — ${targetAccount.user.subtitleBn}`
+              : 'আপনার নির্ধারিত রোল অনুযায়ী ইউজারনেম ও পাসওয়ার্ড দিয়ে প্রবেশ করুন'
+          }
+          subtitleEn={
+            targetAccount
+              ? `${targetAccount.user.nameEn} — ${targetAccount.user.subtitleEn}`
+              : 'Sign in with your assigned role account'
+          }
         />
+
+        {roleMismatch && user && (
+          <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 pt-6">
+            <div className="bg-[#FFFBEB] border border-[#E6B94D]/70 rounded-2xl p-4 flex flex-wrap items-center justify-between gap-3">
+              <div className="text-xs sm:text-sm text-[#78350F] font-semibold">
+                {t(
+                  `বর্তমানে আপনি "${user.nameBn}" হিসেবে লগইন আছেন। নতুন ভূমিকায় ঢুকতে নিচে লগইন করুন।`,
+                  `Currently signed in as "${user.nameEn}". Sign in below to switch roles.`,
+                )}
+              </div>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => setDismissRolePrompt(true)}
+                  className="px-3 py-1.5 rounded-xl bg-white border border-[#E6B94D]/70 text-xs font-bold text-[#78350F] cursor-pointer"
+                >
+                  {t('আগের ড্যাশবোর্ডে ফিরুন', 'Return to current')}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => logout()}
+                  className="px-3 py-1.5 rounded-xl bg-[#8E0B0B] text-white text-xs font-bold cursor-pointer"
+                >
+                  {t('লগআউট', 'Logout')}
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
 
         <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 py-10 grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
           <div className="lg:col-span-6 bg-white border border-[#E6DDD8] rounded-2xl p-6 sm:p-8 space-y-6">
@@ -218,6 +361,8 @@ export const PortalPage: React.FC = () => {
                     required
                     value={username}
                     onChange={(e) => setUsername(e.target.value)}
+                    placeholder={t('যেমন: admin', 'e.g. admin')}
+                    autoComplete="username"
                     className="w-full pl-10 pr-4 py-2.5 rounded-xl border border-[#E6DDD8] bg-[#FBF8F6] text-sm font-mono outline-none focus:border-[#8E0B0B]/30"
                   />
                 </div>
@@ -232,6 +377,8 @@ export const PortalPage: React.FC = () => {
                     required
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
+                    placeholder={t('পাসওয়ার্ড লিখুন', 'Enter password')}
+                    autoComplete="current-password"
                     className="w-full pl-10 pr-10 py-2.5 rounded-xl border border-[#E6DDD8] bg-[#FBF8F6] text-sm font-mono outline-none focus:border-[#8E0B0B]/30"
                   />
                   <button
@@ -307,21 +454,44 @@ export const PortalPage: React.FC = () => {
               <p className="text-xs sm:text-sm text-slate-600">
                 {t('নিচের যেকোনো ভূমিকায় ট্যাপ করে সরাসরি ড্যাশবোর্ড ব্যবহার করুন:', 'Tap any role card to open its dashboard immediately:')}
               </p>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                {DEMO_ACCOUNTS.map((acc) => (
-                  <button
-                    key={acc.username}
-                    type="button"
-                    onClick={() => loginDemo(acc.user)}
-                    className="text-left bg-[#FBF8F6] hover:bg-[#FDF2F2] border border-[#E6DDD8] hover:border-[#8E0B0B]/30 rounded-xl p-4 cursor-pointer transition-colors"
-                  >
-                    <div className="text-xs font-mono font-bold text-[#92400E]">
-                      {acc.username} / {acc.pass}
-                    </div>
-                    <div className="text-sm font-extrabold text-slate-900 mt-0.5">{t(acc.user.nameBn, acc.user.nameEn)}</div>
-                    <div className="text-xs text-slate-600 mt-0.5">{t(acc.user.subtitleBn, acc.user.subtitleEn)}</div>
-                  </button>
-                ))}
+              <div className="grid grid-cols-1 gap-3">
+                {PORTAL_ACCOUNTS.map((acc) => {
+                  const isHighlighted =
+                    requestedRole ? acc.username === requestedRole : acc.user.role === 'admin';
+                  const activePass = passwords[acc.username] ?? acc.defaultPass;
+                  return (
+                    <button
+                      key={acc.username}
+                      type="button"
+                      onClick={() => {
+                        setUsername(acc.username);
+                        setPassword(activePass);
+                        setDismissRolePrompt(true);
+                        loginDemo(acc.user);
+                      }}
+                      className={`text-left rounded-xl p-4 cursor-pointer transition-colors border flex items-start justify-between gap-3 ${
+                        isHighlighted
+                          ? 'bg-[#FDF2F2] hover:bg-[#FEE2E2]/80 border-[#8E0B0B]/45'
+                          : 'bg-[#FBF8F6] hover:bg-[#FDF2F2] border-[#E6DDD8] hover:border-[#8E0B0B]/30'
+                      }`}
+                    >
+                      <div className="min-w-0">
+                        <div className={`text-sm font-extrabold ${isHighlighted ? 'text-[#8E0B0B]' : 'text-slate-900'}`}>
+                          {t(acc.roleTitleBn, acc.roleTitleEn)}
+                        </div>
+                        <div className="text-xs font-bold text-slate-700 mt-0.5">
+                          {t(acc.user.nameBn, acc.user.nameEn)}
+                        </div>
+                        <div className="text-[11px] text-slate-500 mt-0.5">
+                          {t(acc.user.subtitleBn, acc.user.subtitleEn)}
+                        </div>
+                      </div>
+                      <span className="shrink-0 px-2.5 py-1 rounded-lg bg-white border border-[#E6DDD8] text-[11px] font-mono font-bold text-[#92400E] whitespace-nowrap">
+                        {acc.username} / {activePass}
+                      </span>
+                    </button>
+                  );
+                })}
               </div>
             </div>
           </div>
@@ -330,8 +500,14 @@ export const PortalPage: React.FC = () => {
     );
   }
 
-  const myResult = db.results.find((r) => r.classLevel === (user.classLevel ?? '10') && r.roll === (user.roll ?? '101'));
+  const hasStudentProfile = Boolean(user.classLevel && user.roll);
+  const myResult = hasStudentProfile
+    ? db.results.find((r) => r.classLevel === user.classLevel && r.roll === user.roll)
+    : undefined;
   const mySummary = myResult ? summarizeResult(myResult) : null;
+  const myFees = hasStudentProfile
+    ? db.fees.filter((f) => f.classLevel === user.classLevel && f.roll === user.roll)
+    : [];
 
   return (
     <div className="bg-app-doodle">
@@ -356,6 +532,24 @@ export const PortalPage: React.FC = () => {
         {/* STUDENT / GUARDIAN DASHBOARD */}
         {(user.role === 'student' || user.role === 'guardian') && (
           <div className="space-y-6">
+            {!hasStudentProfile && (
+              <div className="bg-[#FFFBEB] border border-[#E6B94D]/70 rounded-2xl p-4 sm:p-5 flex flex-wrap items-center justify-between gap-3">
+                <div className="text-xs sm:text-sm text-[#78350F] font-semibold">
+                  {t(
+                    'শিক্ষার্থীর নাম ও রোল এখনো ইনপুট দেওয়া হয়নি। অ্যাডমিন প্যানেলে যেতে লগআউট করে admin দিয়ে লগইন করুন।',
+                    'Student name and roll have not been entered yet. Log out and sign in with admin to manage school data.',
+                  )}
+                </div>
+                <button
+                  type="button"
+                  onClick={() => logout(t('লগআউট হয়েছে। এখন admin দিয়ে লগইন করুন।', 'Signed out. Sign in with admin.'))}
+                  className="px-3.5 py-2 rounded-xl bg-[#8E0B0B] hover:bg-[#6E0707] text-white text-xs font-extrabold cursor-pointer whitespace-nowrap"
+                >
+                  {t('অ্যাডমিন লগইনে যান', 'Switch to Admin Login')}
+                </button>
+              </div>
+            )}
+
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
               <div className="bg-white border border-[#E6DDD8] rounded-2xl p-5">
                 <div className="text-xs font-bold text-[#8E0B0B]">{t('সর্বশেষ GPA', 'Latest GPA')}</div>
@@ -369,12 +563,16 @@ export const PortalPage: React.FC = () => {
               <div className="bg-[#FDF2F2] border border-[#8E0B0B]/30 rounded-2xl p-5">
                 <div className="text-xs font-bold text-[#8E0B0B]">{t('উপস্থিতি', 'Attendance')}</div>
                 <div className="font-editorial text-3xl font-extrabold text-[#8E0B0B] mt-1 tabular-nums">
-                  {fmtNum(db.attendance.filter((a) => a.presentRolls.includes(user.roll ?? '101')).length, lang)} / {fmtNum(db.attendance.length, lang)}
+                  {hasStudentProfile && user.roll
+                    ? `${fmtNum(db.attendance.filter((a) => a.presentRolls.includes(user.roll!)).length, lang)} / ${fmtNum(db.attendance.length, lang)}`
+                    : '—'}
                 </div>
               </div>
               <div className="bg-[#FFFBEB] border border-[#E6B94D]/60 rounded-2xl p-5">
                 <div className="text-xs font-bold text-[#92400E]">{t('হোমওয়ার্ক ও আইডি', 'Homework & ID')}</div>
-                <div className="text-base font-extrabold text-slate-900 mt-1">{classLabel(user.classLevel ?? '10', lang)}</div>
+                <div className="text-base font-extrabold text-slate-900 mt-1">
+                  {user.classLevel ? classLabel(user.classLevel, lang) : t('তথ্য যুক্ত হয়নি', 'Not assigned')}
+                </div>
                 <button type="button" onClick={() => navigate('/homework')} className="text-xs font-bold text-[#8E0B0B] mt-2 cursor-pointer">
                   {t('হোমওয়ার্ক ও আইডি খুলুন →', 'Open Homework →')}
                 </button>
@@ -394,35 +592,130 @@ export const PortalPage: React.FC = () => {
                   {t('বেতন পরিশোধ করুন →', 'Pay Fees →')}
                 </button>
               </div>
-              <div className="divide-y divide-white/[0.08] text-sm">
-                {db.fees.map((f) => {
-                  const due = typeof f.dueAmount === 'number' ? f.dueAmount : f.status === 'due' ? f.amount : 0;
-                  const paid = typeof f.paidAmount === 'number' ? f.paidAmount : f.status === 'paid' ? f.amount : 0;
-                  return (
-                    <div key={f.id} className="px-5 py-3.5 flex items-center justify-between gap-3">
-                      <div>
-                        <div className="font-bold text-slate-900">{t(f.monthBn, f.monthEn)}</div>
-                        <div className="text-xs font-mono text-slate-500 tabular-nums">
-                          {t('মোট', 'Total')} ৳{fmtNum(f.amount, lang)} · {t('জমা', 'Paid')} ৳{fmtNum(paid, lang)}
-                          {due > 0 && !f.dueCleared ? ` · ${t('বকেয়া', 'Due')} ৳${fmtNum(due, lang)}` : ''}
+              {myFees.length === 0 ? (
+                <div className="px-5 py-6 text-center text-xs sm:text-sm text-slate-500">
+                  {t('কোনো শিক্ষার্থীর তথ্য এখনো যুক্ত করা হয়নি।', 'No student fee records linked yet.')}
+                </div>
+              ) : (
+                <div className="divide-y divide-[#E6DDD8]/70 text-sm">
+                  {myFees.map((f) => {
+                    const due = typeof f.dueAmount === 'number' ? f.dueAmount : f.status === 'due' ? f.amount : 0;
+                    const paid = typeof f.paidAmount === 'number' ? f.paidAmount : f.status === 'paid' ? f.amount : 0;
+                    return (
+                      <div key={f.id} className="px-5 py-3.5 flex items-center justify-between gap-3">
+                        <div>
+                          <div className="font-bold text-slate-900">{t(f.monthBn, f.monthEn)}</div>
+                          <div className="text-xs font-mono text-slate-500 tabular-nums">
+                            {t('মোট', 'Total')} ৳{fmtNum(f.amount, lang)} · {t('জমা', 'Paid')} ৳{fmtNum(paid, lang)}
+                            {due > 0 && !f.dueCleared ? ` · ${t('বকেয়া', 'Due')} ৳${fmtNum(due, lang)}` : ''}
+                          </div>
                         </div>
+                        <button
+                          type="button"
+                          onClick={() => navigate('/fees')}
+                          className={`inline-flex items-center gap-1 px-3 py-1.5 rounded-lg text-xs font-bold cursor-pointer ${
+                            due > 0 && !f.dueCleared
+                              ? 'bg-[#FFFBEB] text-[#92400E]'
+                              : 'bg-[#FDF2F2] text-[#8E0B0B]'
+                          }`}
+                        >
+                          <Printer className="w-3.5 h-3.5" />
+                          <span>{f.receiptNo ?? t('রসিদ দেখুন', 'Receipt')}</span>
+                        </button>
                       </div>
-                      <button
-                        type="button"
-                        onClick={() => navigate('/fees')}
-                        className={`inline-flex items-center gap-1 px-3 py-1.5 rounded-lg text-xs font-bold cursor-pointer ${
-                          due > 0 && !f.dueCleared
-                            ? 'bg-[#FFFBEB] text-[#92400E]'
-                            : 'bg-[#FDF2F2] text-[#8E0B0B]'
-                        }`}
-                      >
-                        <Printer className="w-3.5 h-3.5" />
-                        <span>{f.receiptNo ?? t('রসিদ দেখুন', 'Receipt')}</span>
-                      </button>
-                    </div>
-                  );
-                })}
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+          </div>
+        )}
+
+        {/* OFFICE & ACCOUNTS DASHBOARD */}
+        {user.role === 'office' && (
+          <div className="space-y-6">
+            <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+              <div className="bg-white border border-[#E6DDD8] rounded-2xl p-5">
+                <div className="text-xs font-bold text-slate-600">{t('ফি রসিদ', 'Fee Receipts')}</div>
+                <div className="font-editorial text-3xl font-extrabold text-[#8E0B0B] tabular-nums mt-1">
+                  {fmtNum(db.fees.length, lang)}
+                </div>
               </div>
+              <div className="bg-white border border-[#E6DDD8] rounded-2xl p-5">
+                <div className="text-xs font-bold text-slate-600">{t('ভর্তি আবেদন', 'Admissions')}</div>
+                <div className="font-editorial text-3xl font-extrabold text-[#92400E] tabular-nums mt-1">
+                  {fmtNum(db.admissions.length, lang)}
+                </div>
+              </div>
+              <div className="bg-white border border-[#E6DDD8] rounded-2xl p-5">
+                <div className="text-xs font-bold text-slate-600">{t('ভিজিটর লগ', 'Visitors')}</div>
+                <div className="font-editorial text-3xl font-extrabold text-[#8E0B0B] tabular-nums mt-1">
+                  {fmtNum(db.visitors.length, lang)}
+                </div>
+              </div>
+              <div className="bg-white border border-[#E6DDD8] rounded-2xl p-5">
+                <div className="text-xs font-bold text-slate-600">{t('নোটিশ', 'Notices')}</div>
+                <div className="font-editorial text-3xl font-extrabold text-[#92400E] tabular-nums mt-1">
+                  {fmtNum(db.notices.length, lang)}
+                </div>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+              {[
+                {
+                  path: '/fees',
+                  bn: 'বেতন ও ফি কাউন্টার',
+                  en: 'Fees & Receipt Desk',
+                  subBn: 'মাসিক বেতন, পরীক্ষা ফি, বকেয়া ও প্রিন্ট রসিদ',
+                  subEn: 'Monthly tuition, exam fees, due tracking & receipt print',
+                },
+                {
+                  path: '/admission',
+                  bn: 'ভর্তি আবেদন ও ট্র্যাকিং',
+                  en: 'Online Admissions',
+                  subBn: 'নতুন ভর্তি ফর্ম ও আবেদন যাচাই',
+                  subEn: 'New admissions & tracking',
+                },
+                {
+                  path: '/visitors',
+                  bn: 'ভিজিটর লগ (Gate Register)',
+                  en: 'Visitor Register',
+                  subBn: 'অফিস আগমন-প্রস্থান রেজিস্টার',
+                  subEn: 'Office check-in & check-out logs',
+                },
+                {
+                  path: '/homework',
+                  bn: 'হোমওয়ার্ক ও আইডি কার্ড',
+                  en: 'Homework & ID Card',
+                  subBn: 'ডিজিটাল আইডি কার্ড তৈরি ও প্রিন্ট',
+                  subEn: 'Generate & print digital student ID cards',
+                },
+                {
+                  path: '/notices',
+                  bn: 'নোটিশ বোর্ড',
+                  en: 'Notice Board',
+                  subBn: 'প্রকাশিত নোটিশ দেখুন ও প্রিন্ট করুন',
+                  subEn: 'View & print official notices',
+                },
+                {
+                  path: '/drive',
+                  bn: 'গুগল ড্রাইভ ব্যাকআপ',
+                  en: 'Google Drive Backup',
+                  subBn: 'অফিসের ফাইল সংরক্ষণ ও ব্যাকআপ',
+                  subEn: 'Store & back up office records',
+                },
+              ].map((card) => (
+                <button
+                  key={card.path}
+                  type="button"
+                  onClick={() => navigate(card.path)}
+                  className="text-left bg-white hover:bg-[#FDF2F2] border border-[#E6DDD8] hover:border-[#8E0B0B]/35 rounded-2xl p-5 cursor-pointer transition-colors"
+                >
+                  <div className="font-extrabold text-[#8E0B0B] text-base">{t(card.bn, card.en)}</div>
+                  <div className="text-xs text-slate-600 mt-1">{t(card.subBn, card.subEn)} →</div>
+                </button>
+              ))}
             </div>
           </div>
         )}
@@ -431,6 +724,31 @@ export const PortalPage: React.FC = () => {
         {user.role === 'teacher' && (
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
             <div className="lg:col-span-4 space-y-3">
+              <div className="bg-white border border-[#E6DDD8] rounded-2xl p-4 space-y-2">
+                <label className="block text-xs font-bold text-[#8E0B0B]">
+                  {t('তালিকা থেকে আপনার নাম বাছাই করুন', 'Select your name from faculty list')}
+                </label>
+                <select
+                  value={selectedTeacherId}
+                  onChange={(e) => setSelectedTeacherId(e.target.value)}
+                  className="w-full px-3 py-2.5 rounded-xl border border-[#E6DDD8] bg-[#FBF8F6] text-xs sm:text-sm font-bold text-slate-900"
+                >
+                  <option value="">{t('— শিক্ষক নির্বাচন করুন —', '— Select Teacher —')}</option>
+                  {db.teachers.map((tch) => (
+                    <option key={tch.id} value={tch.id}>
+                      {tch.serialNo ? `${tch.serialNo}. ` : ''}{t(tch.nameBn, tch.nameEn)} — {t(tch.roleBn, tch.roleEn)}
+                    </option>
+                  ))}
+                </select>
+                {selectedTeacherId && (() => {
+                  const sel = db.teachers.find((x) => x.id === selectedTeacherId);
+                  return sel ? (
+                    <div className="text-[11px] font-mono text-slate-600 pt-1">
+                      {t('ইনডেক্স নং:', 'Index:')} <strong>{sel.indexNo || '—'}</strong> · {t('যোগদান:', 'Joined:')} <strong>{sel.joiningDate || fmtNum(sel.joinYear, lang)}</strong>
+                    </div>
+                  ) : null;
+                })()}
+              </div>
               <button
                 type="button"
                 onClick={() => navigate('/attendance')}
@@ -438,6 +756,14 @@ export const PortalPage: React.FC = () => {
               >
                 <div className="font-extrabold text-[#8E0B0B]">{t('উপস্থিতি গ্রহণ (Attendance)', 'Mark Attendance')}</div>
                 <div className="text-xs text-[#8E0B0B] mt-1">{t('দিনভিত্তিক ও বিষয়ভিত্তিক উপস্থিতি খুলুন →', 'Open attendance screen →')}</div>
+              </button>
+              <button
+                type="button"
+                onClick={() => navigate('/homework')}
+                className="w-full text-left bg-[#FFFBEB] border border-[#E6B94D]/60 rounded-2xl p-5 cursor-pointer"
+              >
+                <div className="font-extrabold text-[#78350F]">{t('হোমওয়ার্ক ও ক্লাস কাজ', 'Homework & Assignments')}</div>
+                <div className="text-xs text-[#92400E] mt-1">{t('হোমওয়ার্ক যুক্ত ও প্রিন্ট করুন →', 'Add & print homework →')}</div>
               </button>
               <button
                 type="button"
@@ -520,8 +846,8 @@ export const PortalPage: React.FC = () => {
           </div>
         )}
 
-        {/* ADMIN DASHBOARD */}
-        {user.role === 'admin' && (
+        {/* ADMIN & ICT OPERATOR DASHBOARD */}
+        {(user.role === 'admin' || user.role === 'ict') && (
           <div className="space-y-6">
             <div className="flex flex-wrap gap-2">
               {[
@@ -659,51 +985,75 @@ export const PortalPage: React.FC = () => {
                     onSubmit={(e) => {
                       e.preventDefault();
                       if (!tNameBn.trim()) return;
+                      const roleText = tSubBn.trim() || 'সহকারী শিক্ষক';
+                      const yearMatch = tJoiningDate
+                        .replace(/[০-৯]/g, (d) => String('০১২৩৪৫৬৭৮৯'.indexOf(d)))
+                        .match(/(\d{4})/);
                       addTeacher({
+                        serialNo: tSerial.trim() || undefined,
                         nameBn: tNameBn.trim(),
                         nameEn: tNameBn.trim(),
-                        roleBn: 'সহকারী শিক্ষক',
-                        roleEn: 'Assistant Teacher',
-                        subjectBn: tSubBn.trim() || 'সাধারণ',
-                        subjectEn: tSubBn.trim() || 'General',
-                        qualification: 'M.A., B.Ed.',
+                        roleBn: roleText,
+                        roleEn: roleText,
+                        subjectBn: roleText,
+                        subjectEn: roleText,
+                        indexNo: tIndexNo.trim() || undefined,
+                        joiningDate: tJoiningDate.trim() || undefined,
+                        qualification: '',
                         department: 'general',
-                        joinYear: new Date().getFullYear(),
-                        phone: tPhone.trim() || SCHOOL_INFO.phoneDisplay,
-                        email: SCHOOL_INFO.email,
+                        joinYear: yearMatch ? Number(yearMatch[1]) : new Date().getFullYear(),
+                        phone: '',
+                        email: '',
                         photo: tPhoto || undefined,
                       });
+                      setTSerial('');
                       setTNameBn('');
                       setTSubBn('');
-                      setTPhone('');
+                      setTIndexNo('');
+                      setTJoiningDate('');
                       setTPhoto('');
-                      notify(t('শিক্ষক যুক্ত হয়েছে।', 'Teacher added.'), 'success');
+                      notify(t('শিক্ষক / কর্মচারী যুক্ত হয়েছে।', 'Teacher / staff added.'), 'success');
                     }}
-                    className="lg:col-span-4 glass-panel rounded-2xl p-5 space-y-3"
+                    className="lg:col-span-4 glass-panel rounded-2xl p-5 space-y-3 h-fit"
                   >
                     <h3 className="font-editorial text-base font-extrabold text-[#8E0B0B]">
-                      {t('শিক্ষক যুক্ত করুন', 'Add Teacher')}
+                      {t('শিক্ষক / কর্মচারী যুক্ত করুন', 'Add Teacher / Staff')}
                     </h3>
+                    <input
+                      type="text"
+                      value={tSerial}
+                      onChange={(e) => setTSerial(e.target.value)}
+                      placeholder={t('ক্রমিক নং (ঐচ্ছিক, যেমন: ২৬)', 'Serial No (Optional)')}
+                      className="futuristic-input w-full px-3 py-2.5 rounded-xl text-sm font-mono"
+                    />
                     <input
                       type="text"
                       required
                       value={tNameBn}
                       onChange={(e) => setTNameBn(e.target.value)}
-                      placeholder={t('শিক্ষকের নাম', 'Teacher Name')}
+                      placeholder={t('নাম *', 'Name *')}
                       className="futuristic-input w-full px-3 py-2.5 rounded-xl text-sm"
                     />
                     <input
                       type="text"
+                      required
                       value={tSubBn}
                       onChange={(e) => setTSubBn(e.target.value)}
-                      placeholder={t('বিষয়', 'Subject')}
+                      placeholder={t('পদবি / বিষয় *', 'Designation / Subject *')}
                       className="futuristic-input w-full px-3 py-2.5 rounded-xl text-sm"
                     />
                     <input
-                      type="tel"
-                      value={tPhone}
-                      onChange={(e) => setTPhone(e.target.value)}
-                      placeholder={t('ফোন নম্বর (যেমন: 017xxxxxxxx)', 'Phone Number')}
+                      type="text"
+                      value={tIndexNo}
+                      onChange={(e) => setTIndexNo(e.target.value)}
+                      placeholder={t('ইনডেক্স নং (যেমন: N১১২৩৮১১)', 'Index No')}
+                      className="futuristic-input w-full px-3 py-2.5 rounded-xl text-sm font-mono"
+                    />
+                    <input
+                      type="text"
+                      value={tJoiningDate}
+                      onChange={(e) => setTJoiningDate(e.target.value)}
+                      placeholder={t('যোগদানের তারিখ (যেমন: ০১/১২/২০২৫)', 'Joining Date')}
                       className="futuristic-input w-full px-3 py-2.5 rounded-xl text-sm font-mono tabular-nums"
                     />
                     <div className="flex items-center gap-3 pt-1">
@@ -712,7 +1062,7 @@ export const PortalPage: React.FC = () => {
                           <img
                             src={tPhoto}
                             alt="Preview"
-                            className="w-12 h-12 rounded-xl object-cover border border-[#E6DDD8]"
+                            className="w-12 h-14 rounded-xl object-cover object-top border border-[#E6DDD8]"
                           />
                           <button
                             type="button"
@@ -724,7 +1074,7 @@ export const PortalPage: React.FC = () => {
                           </button>
                         </div>
                       ) : (
-                        <div className="w-12 h-12 rounded-xl bg-[#FDF2F2] border border-dashed border-[#8E0B0B]/35 text-[#8E0B0B] flex items-center justify-center shrink-0">
+                        <div className="w-12 h-14 rounded-xl bg-[#FDF2F2] border border-dashed border-[#8E0B0B]/35 text-[#8E0B0B] flex items-center justify-center shrink-0">
                           <Camera className="w-5 h-5" />
                         </div>
                       )}
@@ -740,7 +1090,7 @@ export const PortalPage: React.FC = () => {
                             e.target.value = '';
                             if (!file) return;
                             try {
-                              const compressed = await compressImageFile(file);
+                              const compressed = await compressImageFile(file, 420, 0.8);
                               setTPhoto(compressed);
                             } catch {
                               notify(t('ছবি পড়া যায়নি।', 'Failed to load image.'), 'error');
@@ -757,52 +1107,182 @@ export const PortalPage: React.FC = () => {
                       <span>{t('যুক্ত করুন', 'Add Teacher')}</span>
                     </button>
                   </form>
-                  <div className="lg:col-span-8 space-y-2">
-                    {db.teachers.map((tch) => (
-                      <div
-                        key={tch.id}
-                        className="bg-white border border-[#E6DDD8] rounded-xl p-3 flex items-center justify-between gap-3"
-                      >
-                        <div className="flex items-center gap-3 min-w-0">
-                          {tch.photo ? (
-                            <SafeImage
-                              src={tch.photo}
-                              alt={tch.nameBn}
-                              className="w-10 h-10 rounded-xl object-cover border border-[#E6DDD8] shrink-0"
-                            />
-                          ) : (
-                            <div className="w-10 h-10 rounded-xl bg-[#FDF2F2] border border-[#8E0B0B]/25 text-[#8E0B0B] flex items-center justify-center font-editorial text-xs font-extrabold shrink-0">
-                              {getInitials(tch.nameEn)}
-                            </div>
+                  <div className="lg:col-span-8 space-y-3">
+                    {/* Serial bulk photo upload bar */}
+                    <div className="bg-[#FFFBEB] border border-[#E6B94D]/70 rounded-2xl p-3.5 flex flex-wrap items-center justify-between gap-3">
+                      <div className="space-y-0.5">
+                        <div className="text-xs font-extrabold text-[#78350F]">
+                          {t('সিরিয়ালি একসাথে ছবি আপলোড', 'Serial Bulk Photo Upload')}
+                        </div>
+                        <div className="text-[11px] text-slate-600">
+                          {t(
+                            'একাধিক ছবি একসাথে সিলেক্ট করলে ক্রম অনুযায়ী বসবে।',
+                            'Pick multiple photos to populate teachers sequentially.',
                           )}
-                          <div className="min-w-0">
-                            <div className="text-sm font-bold text-slate-900 truncate">
-                              {tch.nameBn} · <span className="text-slate-500 font-medium">{tch.subjectBn}</span>
-                            </div>
-                            {tch.phone && (
-                              <a
-                                href={`tel:${tch.phone}`}
-                                className="inline-flex items-center gap-1 text-xs font-mono text-[#8E0B0B] tabular-nums"
-                              >
-                                <Phone className="w-3 h-3" />
-                                <span>{tch.phone}</span>
-                              </a>
+                        </div>
+                      </div>
+                      <div className="flex flex-wrap items-center gap-3">
+                        <label className="inline-flex items-center gap-1.5 text-[11px] font-bold text-slate-700 cursor-pointer select-none">
+                          <input
+                            type="checkbox"
+                            checked={onlyEmptyBulk}
+                            onChange={(e) => setOnlyEmptyBulk(e.target.checked)}
+                            className="w-3.5 h-3.5 accent-[#8E0B0B] rounded"
+                          />
+                          <span>{t('শুধু ফাঁকা ছবিগুলোতে বসান', 'Empty slots only')}</span>
+                        </label>
+                        <label
+                          className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-extrabold cursor-pointer transition-colors whitespace-nowrap ${
+                            isBulkUploading
+                              ? 'bg-slate-300 text-slate-600 cursor-wait'
+                              : 'bg-[#E6B94D] hover:bg-[#D4A437] text-[#1A1002]'
+                          }`}
+                        >
+                          <Upload className="w-3.5 h-3.5" />
+                          <span>
+                            {isBulkUploading
+                              ? t('আপলোড হচ্ছে...', 'Uploading...')
+                              : t('ছবি নির্বাচন করুন', 'Upload Photos')}
+                          </span>
+                          <input
+                            type="file"
+                            accept="image/*"
+                            multiple
+                            disabled={isBulkUploading}
+                            className="hidden"
+                            onChange={async (e) => {
+                              const files = e.target.files;
+                              if (!files || files.length === 0) return;
+                              const targets = onlyEmptyBulk
+                                ? db.teachers.filter((tch) => !tch.photo)
+                                : db.teachers;
+                              if (targets.length === 0) {
+                                e.target.value = '';
+                                notify(
+                                  t('ফাঁকা ছবির কোনো ঘর নেই।', 'No empty photo slots left.'),
+                                  'info',
+                                );
+                                return;
+                              }
+                              setIsBulkUploading(true);
+                              try {
+                                const fileArr = Array.from(files);
+                                const count = Math.min(fileArr.length, targets.length);
+                                for (let i = 0; i < count; i++) {
+                                  const compressed = await compressImageFile(fileArr[i], 420, 0.8);
+                                  updateTeacherPhoto(targets[i].id, compressed);
+                                }
+                                notify(
+                                  t(
+                                    `${fmtNum(count, lang)}টি ছবি সিরিয়ালি যুক্ত হয়েছে।`,
+                                    `${count} photos assigned in order.`,
+                                  ),
+                                  'success',
+                                );
+                              } catch {
+                                notify(t('ছবি প্রসেস করতে সমস্যা হয়েছে।', 'Failed to process images.'), 'error');
+                              } finally {
+                                setIsBulkUploading(false);
+                                e.target.value = '';
+                              }
+                            }}
+                          />
+                        </label>
+                      </div>
+                    </div>
+
+                    <div className="space-y-2">
+                      {db.teachers.map((tch) => (
+                        <div
+                          key={tch.id}
+                          className="bg-white border border-[#E6DDD8] rounded-xl p-3 flex flex-wrap sm:flex-nowrap items-center justify-between gap-3"
+                        >
+                          <div className="flex items-center gap-3 min-w-0 flex-1">
+                            {tch.photo ? (
+                              <SafeImage
+                                src={tch.photo}
+                                alt={tch.nameBn}
+                                className="w-12 h-14 rounded-xl object-cover object-top border border-[#E6DDD8] shrink-0"
+                              />
+                            ) : (
+                              <div className="w-12 h-14 rounded-xl bg-[#FDF2F2] border border-dashed border-[#8E0B0B]/35 text-[#8E0B0B] flex flex-col items-center justify-center shrink-0">
+                                <Camera className="w-4 h-4" />
+                              </div>
                             )}
+                            <div className="min-w-0 space-y-0.5">
+                              <div className="flex flex-wrap items-center gap-1.5">
+                                {tch.serialNo && (
+                                  <span className="px-1.5 py-0.5 rounded bg-[#FDF2F2] border border-[#8E0B0B]/20 text-[10px] font-mono font-bold text-[#8E0B0B]">
+                                    {tch.serialNo}
+                                  </span>
+                                )}
+                                <span className="text-sm font-extrabold text-slate-900 truncate">
+                                  {tch.nameBn}
+                                </span>
+                              </div>
+                              <div className="text-xs font-bold text-[#8E0B0B]">
+                                {tch.roleBn}
+                              </div>
+                              <div className="flex flex-wrap items-center gap-x-3 gap-y-0.5 text-[11px] font-mono text-slate-600 tabular-nums">
+                                <span>
+                                  {t('ইনডেক্স:', 'Index:')} <strong className="text-slate-800">{tch.indexNo || '—'}</strong>
+                                </span>
+                                <span>
+                                  {t('যোগদান:', 'Joined:')} <strong className="text-slate-800">{tch.joiningDate || fmtNum(tch.joinYear, lang)}</strong>
+                                </span>
+                              </div>
+                            </div>
+                          </div>
+                          <div className="flex items-center gap-1.5 shrink-0 ml-auto">
+                            <label className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-[#FBF8F6] hover:bg-[#FDF2F2] border border-[#E6DDD8] text-[11px] font-bold text-[#8E0B0B] cursor-pointer whitespace-nowrap">
+                              <Upload className="w-3 h-3" />
+                              <span>{tch.photo ? t('পরিবর্তন', 'Change') : t('ছবি দিন', 'Photo')}</span>
+                              <input
+                                type="file"
+                                accept="image/*"
+                                className="hidden"
+                                onChange={async (e) => {
+                                  const file = e.target.files?.[0];
+                                  e.target.value = '';
+                                  if (!file) return;
+                                  try {
+                                    const compressed = await compressImageFile(file, 420, 0.8);
+                                    updateTeacherPhoto(tch.id, compressed);
+                                    notify(t('ছবি আপডেট হয়েছে।', 'Photo updated.'), 'success');
+                                  } catch {
+                                    notify(t('ছবি পড়া যায়নি।', 'Failed to load image.'), 'error');
+                                  }
+                                }}
+                              />
+                            </label>
+                            {tch.photo && (
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  updateTeacherPhoto(tch.id, undefined);
+                                  notify(t('ছবি সরানো হয়েছে।', 'Photo removed.'), 'info');
+                                }}
+                                className="p-1.5 rounded-lg border border-[#E6DDD8] text-slate-600 hover:bg-rose-50 hover:text-rose-600 cursor-pointer"
+                                aria-label={t('ছবি সরান', 'Remove photo')}
+                              >
+                                <X className="w-3.5 h-3.5" />
+                              </button>
+                            )}
+                            <button
+                              type="button"
+                              onClick={() => {
+                                deleteTeacher(tch.id);
+                                notify(t('শিক্ষক মুছে ফেলা হয়েছে।', 'Teacher removed.'), 'info');
+                              }}
+                              className="p-1.5 rounded-lg text-rose-700 hover:bg-rose-500/15 cursor-pointer"
+                              aria-label={t('শিক্ষক মুছুন', 'Delete teacher')}
+                            >
+                              <Trash2 className="w-4 h-4" />
+                            </button>
                           </div>
                         </div>
-                        <button
-                          type="button"
-                          onClick={() => {
-                            deleteTeacher(tch.id);
-                            notify(t('শিক্ষক মুছে ফেলা হয়েছে।', 'Teacher removed.'), 'info');
-                          }}
-                          className="p-1.5 rounded-lg text-rose-700 hover:bg-rose-500/15 cursor-pointer shrink-0"
-                          aria-label={t('শিক্ষক মুছুন', 'Delete teacher')}
-                        >
-                          <Trash2 className="w-4 h-4" />
-                        </button>
-                      </div>
-                    ))}
+                      ))}
+                    </div>
                   </div>
                 </div>
 
@@ -1073,53 +1553,112 @@ export const PortalPage: React.FC = () => {
             )}
 
             {adminTab === 'settings' && (
-              <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-                <div className="bg-white border border-[#E6DDD8] rounded-2xl p-5 space-y-3">
-                  <div className="text-sm font-extrabold text-[#8E0B0B]">{t('অফিস সময় ও ভর্তি অবস্থা', 'Office Settings')}</div>
-                  <input
-                    type="text"
-                    value={db.settings.officeHoursBn}
-                    onChange={(e) => updateSettings({officeHoursBn: e.target.value})}
-                    className="w-full px-3 py-2 rounded-xl border border-[#E6DDD8] bg-[#FBF8F6] text-sm"
-                  />
-                  <button
-                    type="button"
-                    onClick={() => updateSettings({admissionOpen: !db.settings.admissionOpen})}
-                    className="px-4 py-2 rounded-xl bg-[#FDF2F2] text-[#8E0B0B] text-xs font-bold cursor-pointer"
-                  >
-                    {t('ভর্তি আবেদন:', 'Admission:')} {db.settings.admissionOpen ? 'OPEN' : 'CLOSED'}
-                  </button>
+              <div className="space-y-6">
+                <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                  <div className="bg-white border border-[#E6DDD8] rounded-2xl p-5 space-y-3">
+                    <div className="text-sm font-extrabold text-[#8E0B0B]">{t('অফিস সময় ও ভর্তি অবস্থা', 'Office Settings')}</div>
+                    <input
+                      type="text"
+                      value={db.settings.officeHoursBn}
+                      onChange={(e) => updateSettings({officeHoursBn: e.target.value})}
+                      className="w-full px-3 py-2 rounded-xl border border-[#E6DDD8] bg-[#FBF8F6] text-sm"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => updateSettings({admissionOpen: !db.settings.admissionOpen})}
+                      className="px-4 py-2 rounded-xl bg-[#FDF2F2] text-[#8E0B0B] text-xs font-bold cursor-pointer"
+                    >
+                      {t('ভর্তি আবেদন:', 'Admission:')} {db.settings.admissionOpen ? 'OPEN' : 'CLOSED'}
+                    </button>
+                  </div>
+
+                  <div className="bg-white border border-[#E6DDD8] rounded-2xl p-5 flex flex-wrap gap-3 items-center">
+                    <button type="button" onClick={exportBackup} className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-[#8E0B0B] text-white text-xs font-bold cursor-pointer">
+                      <Download className="w-4 h-4" />
+                      <span>{t('ব্যাকআপ ডাউনলোড', 'Export Backup')}</span>
+                    </button>
+                    <label className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-[#FBF8F6] border border-[#E6DDD8] text-[#8E0B0B] text-xs font-bold cursor-pointer">
+                      <Upload className="w-4 h-4" />
+                      <span>{t('ইম্পোর্ট', 'Import')}</span>
+                      <input
+                        type="file"
+                        accept="application/json"
+                        className="hidden"
+                        onChange={(e) => {
+                          const file = e.target.files?.[0];
+                          if (!file) return;
+                          const reader = new FileReader();
+                          reader.onload = () => importBackup(String(reader.result ?? ''));
+                          reader.readAsText(file);
+                        }}
+                      />
+                    </label>
+                    <button type="button" onClick={resetDemoData} className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-white border border-rose-500/30 text-[#B91C1C] text-xs font-bold cursor-pointer">
+                      <RotateCcw className="w-4 h-4" />
+                      <span>{t('রিসেট', 'Reset')}</span>
+                    </button>
+                    <button type="button" onClick={() => navigate('/drive')} className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-[#E6B94D] hover:bg-[#D4A437] text-[#3A1E00] text-xs font-bold cursor-pointer">
+                      <HardDrive className="w-4 h-4" />
+                      <span>{t('গুগল ড্রাইভ ব্যাকআপ', 'Google Drive Backup')}</span>
+                    </button>
+                  </div>
                 </div>
 
-                <div className="bg-white border border-[#E6DDD8] rounded-2xl p-5 flex flex-wrap gap-3 items-center">
-                  <button type="button" onClick={exportBackup} className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-[#8E0B0B] text-white  text-xs font-bold cursor-pointer">
-                    <Download className="w-4 h-4" />
-                    <span>{t('ব্যাকআপ ডাউনলোড', 'Export Backup')}</span>
-                  </button>
-                  <label className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-[#FBF8F6] border border-[#E6DDD8] text-[#8E0B0B] text-xs font-bold cursor-pointer">
-                    <Upload className="w-4 h-4" />
-                    <span>{t('ইম্পোর্ট', 'Import')}</span>
-                    <input
-                      type="file"
-                      accept="application/json"
-                      className="hidden"
-                      onChange={(e) => {
-                        const file = e.target.files?.[0];
-                        if (!file) return;
-                        const reader = new FileReader();
-                        reader.onload = () => importBackup(String(reader.result ?? ''));
-                        reader.readAsText(file);
-                      }}
-                    />
-                  </label>
-                  <button type="button" onClick={resetDemoData} className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-white border border-rose-500/30 text-[#B91C1C] text-xs font-bold cursor-pointer">
-                    <RotateCcw className="w-4 h-4" />
-                    <span>{t('রিসেট', 'Reset')}</span>
-                  </button>
-                  <button type="button" onClick={() => navigate('/drive')} className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-[#E6B94D] hover:bg-[#D4A437] text-[#3A1E00] text-xs font-bold cursor-pointer">
-                    <HardDrive className="w-4 h-4" />
-                    <span>{t('গুগল ড্রাইভ ব্যাকআপ', 'Google Drive Backup')}</span>
-                  </button>
+                {/* Role Passwords Management */}
+                <div className="bg-white border border-[#E6DDD8] rounded-2xl p-5 space-y-4">
+                  <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-[#E6DDD8]">
+                    <div>
+                      <h3 className="text-sm font-extrabold text-[#8E0B0B]">
+                        {t('পোর্টাল পাসওয়ার্ড পরিচালনা', 'Manage Role Passwords')}
+                      </h3>
+                      <p className="text-[11px] text-slate-500">
+                        {t(
+                          'অ্যাডমিন, কম্পিউটার শিক্ষক/অপারেটর, অফিস ও অন্যান্য রোলের পাসওয়ার্ড পরিবর্তন করুন।',
+                          'Update login passwords for Admin, ICT Operator, Office, Teacher, and Student portals.',
+                        )}
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={resetPasswords}
+                      className="px-3 py-1.5 rounded-lg border border-[#E6DDD8] text-[11px] font-bold text-slate-600 hover:text-[#8E0B0B] cursor-pointer"
+                    >
+                      {t('ডিফল্ট পাসওয়ার্ডে ফিরুন', 'Reset Passwords')}
+                    </button>
+                  </div>
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                    {PORTAL_ACCOUNTS.map((acc) => (
+                      <div key={acc.username} className="bg-[#FBF8F6] border border-[#E6DDD8] rounded-xl p-3 flex flex-col gap-2">
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="text-xs font-extrabold text-slate-900">
+                            {t(acc.roleTitleBn, acc.roleTitleEn)}
+                          </span>
+                          <span className="text-[11px] font-mono font-bold text-[#8E0B0B]">
+                            ID: {acc.username}
+                          </span>
+                        </div>
+                        <div className="flex items-center gap-2">
+                          <input
+                            type="text"
+                            defaultValue={passwords[acc.username] ?? acc.defaultPass}
+                            key={`${acc.username}-${passwords[acc.username] ?? acc.defaultPass}`}
+                            id={`pass-input-${acc.username}`}
+                            className="flex-1 px-3 py-1.5 rounded-lg border border-[#E6DDD8] bg-white text-xs font-mono"
+                          />
+                          <button
+                            type="button"
+                            onClick={() => {
+                              const el = document.getElementById(`pass-input-${acc.username}`) as HTMLInputElement | null;
+                              if (el) savePassword(acc.username, el.value);
+                            }}
+                            className="px-3 py-1.5 rounded-lg bg-[#8E0B0B] hover:bg-[#6E0707] text-white text-xs font-bold cursor-pointer whitespace-nowrap"
+                          >
+                            {t('সংরক্ষণ', 'Save')}
+                          </button>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
                 </div>
               </div>
             )}

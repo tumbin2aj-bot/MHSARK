@@ -31,31 +31,32 @@ const LEGAL_IDS: LegalDocId[] = ['privacy', 'terms', 'cookies', 'disclaimer', 'r
 
 const AppRoutes: React.FC = () => {
   const {route} = useSchool();
+  const path = route.split('?')[0];
 
   const renderPage = () => {
-    if (route === '/' || route === '') return <HomePage />;
-    if (route === '/about') return <AboutPage />;
-    if (route === '/notices') return <NoticesPage />;
-    if (route === '/academics') return <AcademicsPage />;
-    if (route === '/attendance') return <AttendancePage />;
-    if (route === '/geofence') return <GeoFencePage />;
-    if (route === '/visitors') return <VisitorLogsPage />;
-    if (route === '/homework' || route === '/id-card') return <HomeworkIdPage />;
-    if (route === '/admission') return <AdmissionPage />;
-    if (route === '/fees') return <FeesPage />;
-    if (route === '/results') return <ResultsPage />;
-    if (route === '/people') return <PeoplePage />;
-    if (route === '/events') return <EventsPage />;
-    if (route === '/gallery') return <GalleryPage />;
-    if (route === '/downloads') return <DownloadsPage />;
-    if (route === '/mcq') return <McqCheckerPage />;
-    if (route === '/contact') return <ContactPage />;
-    if (route === '/faq') return <FaqPage />;
-    if (route === '/portal') return <PortalPage />;
-    if (route === '/drive') return <GoogleDrivePage />;
-    if (route === '/blueprint') return <BlueprintPage />;
-    if (route.startsWith('/legal/')) {
-      const id = route.replace('/legal/', '') as LegalDocId;
+    if (path === '/' || path === '') return <HomePage />;
+    if (path === '/about') return <AboutPage />;
+    if (path === '/notices') return <NoticesPage />;
+    if (path === '/academics') return <AcademicsPage />;
+    if (path === '/attendance') return <AttendancePage />;
+    if (path === '/geofence') return <GeoFencePage />;
+    if (path === '/visitors') return <VisitorLogsPage />;
+    if (path === '/homework' || path === '/id-card') return <HomeworkIdPage />;
+    if (path === '/admission') return <AdmissionPage />;
+    if (path === '/fees') return <FeesPage />;
+    if (path === '/results') return <ResultsPage />;
+    if (path === '/people') return <PeoplePage />;
+    if (path === '/events') return <EventsPage />;
+    if (path === '/gallery') return <GalleryPage />;
+    if (path === '/downloads') return <DownloadsPage />;
+    if (path === '/mcq') return <McqCheckerPage />;
+    if (path === '/contact') return <ContactPage />;
+    if (path === '/faq') return <FaqPage />;
+    if (path === '/portal') return <PortalPage />;
+    if (path === '/drive') return <GoogleDrivePage />;
+    if (path === '/blueprint') return <BlueprintPage />;
+    if (path.startsWith('/legal/')) {
+      const id = path.replace('/legal/', '') as LegalDocId;
       if (LEGAL_IDS.includes(id)) return <LegalPage docId={id} />;
     }
     return <NotFoundPage />;

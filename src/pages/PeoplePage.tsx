@@ -2,7 +2,6 @@ import React, {useMemo, useState} from 'react';
 import {
   Camera,
   Lock,
-  Mail,
   Phone,
   Plus,
   Search,
@@ -15,7 +14,6 @@ import {
 } from 'lucide-react';
 import {PageHeader} from '../components/PageHeader';
 import {SafeImage} from '../components/SchoolCrest';
-import {SCHOOL_INFO} from '../data/assets';
 import {useSchool} from '../lib/store';
 import {compressImageFile, fmtNum, getInitials} from '../lib/utils';
 import {Teacher} from '../types/school';
@@ -47,31 +45,31 @@ export const PeoplePage: React.FC = () => {
     user,
     navigate,
     addTeacher,
+    updateTeacherPhoto,
     deleteTeacher,
     addCommitteeMember,
     deleteCommitteeMember,
     notify,
   } = useSchool();
 
-  const isAdmin = user?.role === 'admin';
+  const isAdmin = user?.role === 'admin' || user?.role === 'ict';
 
   const [dept, setDept] = useState<'all' | Teacher['department']>('all');
   const [query, setQuery] = useState('');
 
-  // Teacher add form state (Admin only)
+  // Teacher add form state (Admin only — clean 4 fields + optional serial/dept/photo)
   const [showTeacherForm, setShowTeacherForm] = useState(false);
+  const [tSerial, setTSerial] = useState('');
   const [tNameBn, setTNameBn] = useState('');
-  const [tNameEn, setTNameEn] = useState('');
-  const [tRoleBn, setTRoleBn] = useState('সহকারী শিক্ষক');
-  const [tRoleEn, setTRoleEn] = useState('Assistant Teacher');
-  const [tSubjectBn, setTSubjectBn] = useState('');
-  const [tSubjectEn, setTSubjectEn] = useState('');
+  const [tRoleBn, setTRoleBn] = useState('');
+  const [tIndexNo, setTIndexNo] = useState('');
+  const [tJoiningDate, setTJoiningDate] = useState('');
   const [tDept, setTDept] = useState<Teacher['department']>('general');
-  const [tQualification, setTQualification] = useState('');
-  const [tJoinYear, setTJoinYear] = useState(String(new Date().getFullYear()));
-  const [tPhone, setTPhone] = useState<string>(SCHOOL_INFO.phoneDisplay);
-  const [tEmail, setTEmail] = useState<string>(SCHOOL_INFO.email);
   const [tPhoto, setTPhoto] = useState<string>('');
+
+  // Serial bulk photo upload state
+  const [onlyEmptyBulk, setOnlyEmptyBulk] = useState(true);
+  const [isBulkUploading, setIsBulkUploading] = useState(false);
 
   // Committee add form state (Admin only)
   const [showCommitteeForm, setShowCommitteeForm] = useState(false);
@@ -95,40 +93,88 @@ export const PeoplePage: React.FC = () => {
       return (
         tch.nameBn.toLowerCase().includes(q) ||
         tch.nameEn.toLowerCase().includes(q) ||
+        tch.roleBn.toLowerCase().includes(q) ||
+        tch.roleEn.toLowerCase().includes(q) ||
         tch.subjectBn.toLowerCase().includes(q) ||
-        tch.roleBn.toLowerCase().includes(q)
+        (tch.indexNo || '').toLowerCase().includes(q) ||
+        (tch.serialNo || '').toLowerCase().includes(q)
       );
     });
   }, [db.teachers, dept, query]);
 
+  const handleBulkPhotoUpload = async (files: FileList | null) => {
+    if (!files || files.length === 0) return;
+    const targets = onlyEmptyBulk ? filtered.filter((tch) => !tch.photo) : filtered;
+    if (targets.length === 0) {
+      notify(
+        t('ফাঁকা ছবির কোনো কার্ড নেই। নতুন করে বসাতে টিক চিহ্নটি তুলে দিন।', 'No empty photo slots found. Uncheck to replace existing photos.'),
+        'info',
+      );
+      return;
+    }
+    setIsBulkUploading(true);
+    try {
+      const fileArr = Array.from(files);
+      const count = Math.min(fileArr.length, targets.length);
+      let applied = 0;
+      for (let i = 0; i < count; i++) {
+        const compressed = await compressImageFile(fileArr[i], 420, 0.8);
+        updateTeacherPhoto(targets[i].id, compressed);
+        applied++;
+      }
+      const extra = fileArr.length - count;
+      notify(
+        extra > 0
+          ? t(
+              `${fmtNum(applied, lang)}টি ছবি সিরিয়ালি যুক্ত হয়েছে (${fmtNum(extra, lang)}টি বাড়তি ছবি বাদ পড়েছে)।`,
+              `${applied} photos assigned in order (${extra} extra skipped).`,
+            )
+          : t(
+              `${fmtNum(applied, lang)}টি ছবি সিরিয়ালি যুক্ত হয়েছে।`,
+              `${applied} photos assigned in order.`,
+            ),
+        'success',
+      );
+    } catch {
+      notify(t('ছবি প্রসেস করতে সমস্যা হয়েছে।', 'Failed to process one or more photos.'), 'error');
+    } finally {
+      setIsBulkUploading(false);
+    }
+  };
+
   const handleAddTeacher = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!tNameBn.trim() && !tNameEn.trim()) {
+    if (!tNameBn.trim()) {
       notify(t('শিক্ষকের নাম লিখুন।', 'Please enter teacher name.'), 'error');
       return;
     }
+    const roleText = tRoleBn.trim() || 'সহকারী শিক্ষক';
+    const yearMatch = tJoiningDate.replace(/[০-৯]/g, (d) => String('০১২৩৪৫৬৭৮৯'.indexOf(d))).match(/(\d{4})/);
     addTeacher({
-      nameBn: tNameBn.trim() || tNameEn.trim(),
-      nameEn: tNameEn.trim() || tNameBn.trim(),
-      roleBn: tRoleBn.trim() || 'সহকারী শিক্ষক',
-      roleEn: tRoleEn.trim() || 'Assistant Teacher',
-      subjectBn: tSubjectBn.trim() || 'সাধারণ',
-      subjectEn: tSubjectEn.trim() || tSubjectBn.trim() || 'General',
-      qualification: tQualification.trim() || '—',
+      serialNo: tSerial.trim() || undefined,
+      nameBn: tNameBn.trim(),
+      nameEn: tNameBn.trim(),
+      roleBn: roleText,
+      roleEn: roleText,
+      subjectBn: roleText,
+      subjectEn: roleText,
+      indexNo: tIndexNo.trim() || undefined,
+      joiningDate: tJoiningDate.trim() || undefined,
+      qualification: '',
       department: tDept,
-      joinYear: Number(tJoinYear) || new Date().getFullYear(),
-      phone: tPhone.trim() || SCHOOL_INFO.phoneDisplay,
-      email: tEmail.trim() || SCHOOL_INFO.email,
+      joinYear: yearMatch ? Number(yearMatch[1]) : new Date().getFullYear(),
+      phone: '',
+      email: '',
       photo: tPhoto || undefined,
     });
+    setTSerial('');
     setTNameBn('');
-    setTNameEn('');
-    setTSubjectBn('');
-    setTSubjectEn('');
-    setTQualification('');
+    setTRoleBn('');
+    setTIndexNo('');
+    setTJoiningDate('');
     setTPhoto('');
     setShowTeacherForm(false);
-    notify(t('নতুন শিক্ষক সফলভাবে যুক্ত হয়েছে।', 'New teacher added successfully.'), 'success');
+    notify(t('নতুন শিক্ষক / কর্মচারী যুক্ত হয়েছে।', 'New teacher / staff added successfully.'), 'success');
   };
 
   const handleAddCommittee = (e: React.FormEvent) => {
@@ -172,7 +218,7 @@ export const PeoplePage: React.FC = () => {
           ) : (
             <button
               type="button"
-              onClick={() => navigate('/portal')}
+              onClick={() => navigate('/portal?role=admin')}
               className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-[#E6DDD8] bg-[#FBF8F6] hover:bg-[#F3ECE8] text-xs font-bold text-slate-900 cursor-pointer whitespace-nowrap transition-colors"
             >
               <Lock className="w-3.5 h-3.5 text-[#92400E]" />
@@ -191,7 +237,7 @@ export const PeoplePage: React.FC = () => {
               type="text"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
-              placeholder={t('শিক্ষকের নাম বা বিষয় লিখুন...', 'Search teacher name or subject...')}
+              placeholder={t('নাম, পদবি/বিষয় বা ইনডেক্স নং দিয়ে খুঁজুন...', 'Search by name, subject, or index no...')}
               className="futuristic-input w-full pl-10 pr-4 py-2.5 rounded-xl text-sm"
             />
           </div>
@@ -249,7 +295,61 @@ export const PeoplePage: React.FC = () => {
             )}
           </div>
 
-          {/* Admin: Inline Add Teacher Form */}
+          {/* Admin: Serial Bulk Photo Upload Toolbar */}
+          {isAdmin && (
+            <div className="glass-panel rounded-2xl px-4 py-3.5 border border-[#E6B94D]/60 bg-[#FFFBEB]/60 flex flex-wrap items-center justify-between gap-3">
+              <div className="space-y-0.5">
+                <div className="text-xs sm:text-sm font-extrabold text-[#78350F]">
+                  {t('সিরিয়ালি একসাথে ছবি আপলোড', 'Serial Bulk Photo Upload')}
+                </div>
+                <div className="text-[11px] sm:text-xs text-slate-600">
+                  {t(
+                    'একাধিক ছবি একসাথে বেছে নিলে তালিকার ক্রম অনুযায়ী একের পর এক কার্ডে বসে যাবে।',
+                    'Select multiple photos to fill teacher cards sequentially.',
+                  )}
+                </div>
+              </div>
+              <div className="flex flex-wrap items-center gap-3">
+                <label className="inline-flex items-center gap-2 text-xs font-bold text-slate-700 cursor-pointer select-none">
+                  <input
+                    type="checkbox"
+                    checked={onlyEmptyBulk}
+                    onChange={(e) => setOnlyEmptyBulk(e.target.checked)}
+                    className="w-4 h-4 accent-[#8E0B0B] rounded"
+                  />
+                  <span>{t('শুধু ফাঁকা ছবিগুলোতে বসান', 'Fill empty slots only')}</span>
+                </label>
+                <label
+                  className={`inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-extrabold cursor-pointer transition-colors whitespace-nowrap ${
+                    isBulkUploading
+                      ? 'bg-slate-300 text-slate-600 cursor-wait'
+                      : 'bg-[#E6B94D] hover:bg-[#D4A437] text-[#1A1002]'
+                  }`}
+                >
+                  <Upload className="w-3.5 h-3.5" />
+                  <span>
+                    {isBulkUploading
+                      ? t('আপলোড হচ্ছে...', 'Uploading...')
+                      : t('একসাথে ছবি নির্বাচন করুন', 'Upload Photos')}
+                  </span>
+                  <input
+                    type="file"
+                    accept="image/*"
+                    multiple
+                    disabled={isBulkUploading}
+                    className="hidden"
+                    onChange={async (e) => {
+                      const files = e.target.files;
+                      await handleBulkPhotoUpload(files);
+                      e.target.value = '';
+                    }}
+                  />
+                </label>
+              </div>
+            </div>
+          )}
+
+          {/* Admin: Simplified Add Teacher Form */}
           {isAdmin && showTeacherForm && (
             <form
               onSubmit={handleAddTeacher}
@@ -264,7 +364,19 @@ export const PeoplePage: React.FC = () => {
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5">
                 <div>
                   <label className="block text-xs font-semibold text-slate-600 mb-1">
-                    {t('নাম (বাংলা) *', 'Name (Bangla) *')}
+                    {t('ক্রমিক নং (ঐচ্ছিক)', 'Serial No (Optional)')}
+                  </label>
+                  <input
+                    type="text"
+                    value={tSerial}
+                    onChange={(e) => setTSerial(e.target.value)}
+                    placeholder={t('যেমন: ২৬', 'e.g. 26')}
+                    className="futuristic-input w-full px-3.5 py-2.5 rounded-xl text-sm font-mono"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold text-slate-600 mb-1">
+                    {t('নাম *', 'Name *')}
                   </label>
                   <input
                     type="text"
@@ -277,14 +389,39 @@ export const PeoplePage: React.FC = () => {
                 </div>
                 <div>
                   <label className="block text-xs font-semibold text-slate-600 mb-1">
-                    {t('নাম (ইংরেজি)', 'Name (English)')}
+                    {t('পদবি / বিষয় *', 'Designation / Subject *')}
                   </label>
                   <input
                     type="text"
-                    value={tNameEn}
-                    onChange={(e) => setTNameEn(e.target.value)}
-                    placeholder="e.g. Md. Kamrul Islam"
+                    required
+                    value={tRoleBn}
+                    onChange={(e) => setTRoleBn(e.target.value)}
+                    placeholder={t('যেমন: বাংলা / সহকারী প্রধান শিক্ষক', 'e.g. Bangla / Asst. Head Teacher')}
                     className="futuristic-input w-full px-3.5 py-2.5 rounded-xl text-sm"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold text-slate-600 mb-1">
+                    {t('ইনডেক্স নং', 'Index No')}
+                  </label>
+                  <input
+                    type="text"
+                    value={tIndexNo}
+                    onChange={(e) => setTIndexNo(e.target.value)}
+                    placeholder={t('যেমন: N১১২৩৮১১', 'e.g. N1123811')}
+                    className="futuristic-input w-full px-3.5 py-2.5 rounded-xl text-sm font-mono"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold text-slate-600 mb-1">
+                    {t('যোগদানের তারিখ', 'Joining Date')}
+                  </label>
+                  <input
+                    type="text"
+                    value={tJoiningDate}
+                    onChange={(e) => setTJoiningDate(e.target.value)}
+                    placeholder={t('যেমন: ০১/১২/২০২৫', 'e.g. 01/12/2025')}
+                    className="futuristic-input w-full px-3.5 py-2.5 rounded-xl text-sm font-mono tabular-nums"
                   />
                 </div>
                 <div>
@@ -303,102 +440,7 @@ export const PeoplePage: React.FC = () => {
                     ))}
                   </select>
                 </div>
-                <div>
-                  <label className="block text-xs font-semibold text-slate-600 mb-1">
-                    {t('পদবি (বাংলা)', 'Role (Bangla)')}
-                  </label>
-                  <input
-                    type="text"
-                    value={tRoleBn}
-                    onChange={(e) => setTRoleBn(e.target.value)}
-                    placeholder={t('যেমন: সহকারী শিক্ষক', 'e.g. Assistant Teacher')}
-                    className="futuristic-input w-full px-3.5 py-2.5 rounded-xl text-sm"
-                  />
-                </div>
-                <div>
-                  <label className="block text-xs font-semibold text-slate-600 mb-1">
-                    {t('পদবি (ইংরেজি)', 'Role (English)')}
-                  </label>
-                  <input
-                    type="text"
-                    value={tRoleEn}
-                    onChange={(e) => setTRoleEn(e.target.value)}
-                    placeholder="Assistant Teacher"
-                    className="futuristic-input w-full px-3.5 py-2.5 rounded-xl text-sm"
-                  />
-                </div>
-                <div>
-                  <label className="block text-xs font-semibold text-slate-600 mb-1">
-                    {t('বিষয় (বাংলা)', 'Subject (Bangla)')}
-                  </label>
-                  <input
-                    type="text"
-                    value={tSubjectBn}
-                    onChange={(e) => setTSubjectBn(e.target.value)}
-                    placeholder={t('যেমন: গণিত', 'e.g. গণিত')}
-                    className="futuristic-input w-full px-3.5 py-2.5 rounded-xl text-sm"
-                  />
-                </div>
-                <div>
-                  <label className="block text-xs font-semibold text-slate-600 mb-1">
-                    {t('বিষয় (ইংরেজি)', 'Subject (English)')}
-                  </label>
-                  <input
-                    type="text"
-                    value={tSubjectEn}
-                    onChange={(e) => setTSubjectEn(e.target.value)}
-                    placeholder="Mathematics"
-                    className="futuristic-input w-full px-3.5 py-2.5 rounded-xl text-sm"
-                  />
-                </div>
-                <div>
-                  <label className="block text-xs font-semibold text-slate-600 mb-1">
-                    {t('শিক্ষাগত যোগ্যতা', 'Qualification')}
-                  </label>
-                  <input
-                    type="text"
-                    value={tQualification}
-                    onChange={(e) => setTQualification(e.target.value)}
-                    placeholder="M.Sc., B.Ed."
-                    className="futuristic-input w-full px-3.5 py-2.5 rounded-xl text-sm"
-                  />
-                </div>
-                <div className="grid grid-cols-2 gap-2.5">
-                  <div>
-                    <label className="block text-xs font-semibold text-slate-600 mb-1">
-                      {t('যোগদান সাল', 'Join Year')}
-                    </label>
-                    <input
-                      type="number"
-                      value={tJoinYear}
-                      onChange={(e) => setTJoinYear(e.target.value)}
-                      className="futuristic-input w-full px-3 py-2.5 rounded-xl text-sm font-mono tabular-nums"
-                    />
-                  </div>
-                  <div>
-                    <label className="block text-xs font-semibold text-slate-600 mb-1">
-                      {t('মোবাইল', 'Phone')}
-                    </label>
-                    <input
-                      type="tel"
-                      value={tPhone}
-                      onChange={(e) => setTPhone(e.target.value)}
-                      className="futuristic-input w-full px-3 py-2.5 rounded-xl text-sm font-mono tabular-nums"
-                    />
-                  </div>
-                </div>
-                <div className="sm:col-span-2 lg:col-span-2">
-                  <label className="block text-xs font-semibold text-slate-600 mb-1">
-                    {t('ইমেইল', 'Email')}
-                  </label>
-                  <input
-                    type="email"
-                    value={tEmail}
-                    onChange={(e) => setTEmail(e.target.value)}
-                    className="futuristic-input w-full px-3.5 py-2.5 rounded-xl text-sm font-mono"
-                  />
-                </div>
-                <div>
+                <div className="sm:col-span-2 lg:col-span-3">
                   <label className="block text-xs font-semibold text-slate-600 mb-1">
                     {t('শিক্ষকের ছবি (ঐচ্ছিক)', 'Teacher Photo (Optional)')}
                   </label>
@@ -408,7 +450,7 @@ export const PeoplePage: React.FC = () => {
                         <img
                           src={tPhoto}
                           alt="Preview"
-                          className="w-11 h-11 rounded-xl object-cover border border-[#E6DDD8]"
+                          className="w-12 h-14 rounded-xl object-cover object-top border border-[#E6DDD8]"
                         />
                         <button
                           type="button"
@@ -420,13 +462,13 @@ export const PeoplePage: React.FC = () => {
                         </button>
                       </div>
                     ) : (
-                      <div className="w-11 h-11 rounded-xl bg-[#FDF2F2] border border-dashed border-[#8E0B0B]/35 text-[#8E0B0B] flex items-center justify-center shrink-0">
+                      <div className="w-12 h-14 rounded-xl bg-[#FDF2F2] border border-dashed border-[#8E0B0B]/35 text-[#8E0B0B] flex items-center justify-center shrink-0">
                         <Camera className="w-5 h-5" />
                       </div>
                     )}
-                    <label className="flex-1 inline-flex items-center justify-center gap-1.5 px-3 py-2.5 rounded-xl border border-[#E6DDD8] bg-[#FBF8F6] hover:bg-[#FDF2F2] text-xs font-bold text-[#8E0B0B] cursor-pointer transition-colors">
+                    <label className="inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-xl border border-[#E6DDD8] bg-[#FBF8F6] hover:bg-[#FDF2F2] text-xs font-bold text-[#8E0B0B] cursor-pointer transition-colors">
                       <Upload className="w-3.5 h-3.5" />
-                      <span>{tPhoto ? t('পরিবর্তন', 'Change') : t('ছবি আপলোড', 'Upload')}</span>
+                      <span>{tPhoto ? t('ছবি পরিবর্তন করুন', 'Change Photo') : t('ছবি আপলোড করুন', 'Upload Photo')}</span>
                       <input
                         type="file"
                         accept="image/*"
@@ -436,7 +478,7 @@ export const PeoplePage: React.FC = () => {
                           e.target.value = '';
                           if (!file) return;
                           try {
-                            setTPhoto(await compressImageFile(file));
+                            setTPhoto(await compressImageFile(file, 420, 0.8));
                           } catch {
                             notify(t('ছবি পড়া যায়নি।', 'Failed to load image.'), 'error');
                           }
@@ -475,36 +517,18 @@ export const PeoplePage: React.FC = () => {
               {filtered.map((tch) => (
                 <article
                   key={tch.id}
-                  className="glass-panel rounded-2xl p-5 space-y-3"
+                  className="glass-panel rounded-2xl overflow-hidden flex flex-col"
                 >
-                  <div className="flex items-start justify-between gap-3">
-                    <div className="flex items-center gap-3 min-w-0">
-                      {tch.photo ? (
-                        <SafeImage
-                          src={tch.photo}
-                          alt={t(tch.nameBn, tch.nameEn)}
-                          className="w-14 h-14 rounded-2xl object-cover border border-[#E6DDD8] shrink-0"
-                        />
-                      ) : (
-                        <div className="w-14 h-14 rounded-2xl bg-[#FDF2F2] border border-[#8E0B0B]/30 text-[#8E0B0B] flex items-center justify-center font-editorial font-extrabold text-base shrink-0">
-                          {getInitials(tch.nameEn)}
-                        </div>
-                      )}
-                      <div className="min-w-0">
-                        <h3 className="text-base font-extrabold text-slate-900 truncate">
-                          {t(tch.nameBn, tch.nameEn)}
-                        </h3>
-                        <div className="text-xs font-bold text-[#8E0B0B]">
-                          {t(tch.roleBn, tch.roleEn)}
-                        </div>
-                        <div className="text-xs text-slate-600">
-                          {t(tch.subjectBn, tch.subjectEn)}
-                        </div>
-                      </div>
-                    </div>
+                  {/* Dedicated top portrait photo slot */}
+                  <div className="relative bg-[#FDF2F2] border-b border-[#E6DDD8] px-4 pt-5 pb-4 flex flex-col items-center gap-2.5">
+                    {tch.serialNo && (
+                      <span className="absolute top-2.5 left-2.5 px-2 py-0.5 rounded-md bg-white/90 border border-[#E6DDD8] text-[11px] font-mono font-bold text-[#8E0B0B] tabular-nums">
+                        {tch.serialNo}
+                      </span>
+                    )}
 
                     {isAdmin && (
-                      <div className="flex items-center gap-1 shrink-0">
+                      <div className="absolute top-2 right-2 flex items-center gap-1">
                         {confirmTeacherId === tch.id ? (
                           <>
                             <button
@@ -514,14 +538,14 @@ export const PeoplePage: React.FC = () => {
                                 setConfirmTeacherId(null);
                                 notify(t('শিক্ষকের নাম মুছে ফেলা হয়েছে।', 'Teacher removed.'), 'info');
                               }}
-                              className="px-2 py-1 rounded-lg bg-rose-500 hover:bg-rose-600 text-white text-[11px] font-bold cursor-pointer"
+                              className="px-2 py-1 rounded-lg bg-rose-600 hover:bg-rose-700 text-white text-[11px] font-bold cursor-pointer"
                             >
                               {t('মুছুন', 'Confirm')}
                             </button>
                             <button
                               type="button"
                               onClick={() => setConfirmTeacherId(null)}
-                              className="p-1 rounded-lg bg-[#FBF8F6] text-slate-700 cursor-pointer"
+                              className="p-1 rounded-lg bg-white border border-[#E6DDD8] text-slate-700 cursor-pointer"
                               aria-label={t('বাতিল', 'Cancel')}
                             >
                               <X className="w-3.5 h-3.5" />
@@ -531,37 +555,99 @@ export const PeoplePage: React.FC = () => {
                           <button
                             type="button"
                             onClick={() => setConfirmTeacherId(tch.id)}
-                            className="p-1.5 rounded-lg text-rose-700 hover:bg-rose-500/15 cursor-pointer transition-colors"
+                            className="p-1.5 rounded-lg bg-white/80 hover:bg-rose-50 text-rose-700 border border-[#E6DDD8] cursor-pointer transition-colors"
                             aria-label={t('শিক্ষক মুছুন', 'Delete teacher')}
                           >
-                            <Trash2 className="w-4 h-4" />
+                            <Trash2 className="w-3.5 h-3.5" />
+                          </button>
+                        )}
+                      </div>
+                    )}
+
+                    {tch.photo ? (
+                      <SafeImage
+                        src={tch.photo}
+                        alt={t(tch.nameBn, tch.nameEn)}
+                        className="w-28 h-32 rounded-2xl object-cover object-top border-2 border-white shadow-sm bg-white"
+                      />
+                    ) : (
+                      <div className="w-28 h-32 rounded-2xl bg-white border border-dashed border-[#8E0B0B]/35 text-[#8E0B0B]/70 flex flex-col items-center justify-center gap-1.5">
+                        <Camera className="w-6 h-6" />
+                        <span className="text-[11px] font-bold text-[#8E0B0B]/80">
+                          {t('ছবি নেই', 'No Photo')}
+                        </span>
+                      </div>
+                    )}
+
+                    {isAdmin && (
+                      <div className="flex items-center gap-1.5">
+                        <label className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-white hover:bg-[#FFFBEB] border border-[#8E0B0B]/25 text-[11px] font-bold text-[#8E0B0B] cursor-pointer transition-colors">
+                          <Upload className="w-3 h-3" />
+                          <span>{tch.photo ? t('ছবি পরিবর্তন', 'Change') : t('ছবি দিন', 'Upload')}</span>
+                          <input
+                            type="file"
+                            accept="image/*"
+                            className="hidden"
+                            onChange={async (e) => {
+                              const file = e.target.files?.[0];
+                              e.target.value = '';
+                              if (!file) return;
+                              try {
+                                const compressed = await compressImageFile(file, 420, 0.8);
+                                updateTeacherPhoto(tch.id, compressed);
+                                notify(t('ছবি আপডেট হয়েছে।', 'Photo updated.'), 'success');
+                              } catch {
+                                notify(t('ছবি পড়া যায়নি।', 'Failed to load image.'), 'error');
+                              }
+                            }}
+                          />
+                        </label>
+                        {tch.photo && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              updateTeacherPhoto(tch.id, undefined);
+                              notify(t('ছবি সরানো হয়েছে।', 'Photo removed.'), 'info');
+                            }}
+                            className="p-1 rounded-lg bg-white hover:bg-rose-50 border border-[#E6DDD8] text-rose-600 cursor-pointer"
+                            aria-label={t('ছবি সরান', 'Remove photo')}
+                            title={t('ছবি সরান', 'Remove photo')}
+                          >
+                            <X className="w-3 h-3" />
                           </button>
                         )}
                       </div>
                     )}
                   </div>
 
-                  <div className="text-xs text-slate-600 space-y-1 pt-2 border-t border-[#E6DDD8]">
-                    <div>
-                      <span className="font-bold text-slate-900">{t('যোগ্যতা:', 'Qualification:')}</span>{' '}
-                      {tch.qualification}
+                  {/* Clean 4-field card body */}
+                  <div className="p-4 sm:p-5 space-y-2.5 text-center flex-1 flex flex-col justify-between">
+                    <div className="space-y-1">
+                      <h3 className="text-base font-extrabold text-slate-900 leading-snug">
+                        {t(tch.nameBn, tch.nameEn)}
+                      </h3>
+                      <div className="text-xs sm:text-sm font-bold text-[#8E0B0B]">
+                        {t(tch.roleBn, tch.roleEn)}
+                      </div>
                     </div>
-                    <div className="tabular-nums">
-                      <span className="font-bold text-slate-900">{t('যোগদান:', 'Joined:')}</span>{' '}
-                      {fmtNum(tch.joinYear, lang)}
-                    </div>
-                    <div className="flex flex-wrap items-center gap-3 pt-1">
-                      <a
-                        href={`tel:${tch.phone || SCHOOL_INFO.phoneDisplay}`}
-                        className="inline-flex items-center gap-1 font-mono font-bold text-[#8E0B0B] tabular-nums"
-                      >
-                        <Phone className="w-3.5 h-3.5 text-[#92400E]" />
-                        <span>{tch.phone || SCHOOL_INFO.phoneDisplay}</span>
-                      </a>
-                      <span className="inline-flex items-center gap-1 font-mono text-[11px] text-slate-500">
-                        <Mail className="w-3.5 h-3.5" />
-                        <span>{tch.email}</span>
-                      </span>
+
+                    <div className="grid grid-cols-2 gap-2 pt-3 border-t border-[#E6DDD8] text-left">
+                      <div className="bg-[#FBF8F6] rounded-xl px-2.5 py-2 border border-[#E6DDD8]/70">
+                        <div className="text-[10px] font-bold text-slate-500">
+                          {t('ইনডেক্স নং', 'Index No')}
+                        </div>
+                        <div className="text-xs font-mono font-bold text-slate-900 mt-0.5 tabular-nums break-all">
+                          {tch.indexNo || '—'}
+                        </div>
+                      </div>
+                      <div className="bg-[#FBF8F6] rounded-xl px-2.5 py-2 border border-[#E6DDD8]/70">
+                        <div className="text-[10px] font-bold text-slate-500">
+                          {t('যোগদানের তারিখ', 'Joining Date')}
+                        </div>
+                        <div className="text-xs font-mono font-bold text-slate-900 mt-0.5 tabular-nums">
+                          {tch.joiningDate || fmtNum(tch.joinYear, lang)}
+                        </div>
+                      </div>
                     </div>
                   </div>
                 </article>

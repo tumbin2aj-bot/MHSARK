@@ -123,7 +123,7 @@ export const NoticesPage: React.FC = () => {
                       )}
                     </div>
 
-                    {user?.role === 'admin' && (
+                    {(user?.role === 'admin' || user?.role === 'ict') && (
                       <button
                         type="button"
                         onClick={() => {

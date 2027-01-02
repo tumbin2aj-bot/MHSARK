@@ -71,7 +71,7 @@ export const HomePage: React.FC = () => {
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-start">
           <div className="lg:col-span-6 space-y-5">
             <h1 className="font-editorial text-4xl sm:text-5xl font-semibold text-[#8E0B0B] leading-[1.15] tracking-tight">
-              {t('ভর্তি নির্দেশিকা', 'Admission Guidelines')}
+              {t(SCHOOL_INFO.nameBn, SCHOOL_INFO.nameEn)}
             </h1>
             <p className="text-sm sm:text-base text-slate-700 leading-relaxed max-w-xl">
               {t(
@@ -79,21 +79,6 @@ export const HomePage: React.FC = () => {
                 `${SCHOOL_INFO.nameEn} (${SCHOOL_INFO.addressEn}) — Founded 1972, Recognized 1986, EIIN: ${SCHOOL_INFO.eiin}, MPO: ${SCHOOL_INFO.mpo}. Online admissions for Session 2027, monthly tuition & exam fee payment, live due tracking, and GPA results unified in one portal.`
               )}
             </p>
-
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-sm pt-1">
-              <div className="p-3.5 rounded-lg bg-[#FBF8F6] border border-[#E6DDD8]">
-                <div className="font-bold text-[#8E0B0B]">{t('৮ম শ্রেণি', 'Class 8')}</div>
-                <div className="text-xs text-slate-600 mt-0.5">
-                  {t('২টি শাখা: শাখা ক ও শাখা খ', '2 Sections: Section A & B')}
-                </div>
-              </div>
-              <div className="p-3.5 rounded-lg bg-[#FBF8F6] border border-[#E6DDD8]">
-                <div className="font-bold text-[#8E0B0B]">{t('৯ম–১০ম শ্রেণি', 'Classes 9–10')}</div>
-                <div className="text-xs text-slate-600 mt-0.5">
-                  {t('ক (বিজ্ঞান ও বাণিজ্য) · খ (মানবিক)', 'Sec A (Sci/Bus) · Sec B (Hum)')}
-                </div>
-              </div>
-            </div>
 
             <div className="flex flex-wrap items-center gap-3 pt-2">
               <button

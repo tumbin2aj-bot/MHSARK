@@ -1,8 +1,7 @@
 import React from 'react';
-import {Award, BookOpen, Building2, CheckCircle2, Compass, Layers, MapPin, Phone, ShieldCheck} from 'lucide-react';
+import {ArrowRight, Award, BookOpen, Building2, Compass, MapPin, Phone, ShieldCheck, Users} from 'lucide-react';
 import {PageHeader} from '../components/PageHeader';
 import {SafeImage} from '../components/SchoolCrest';
-import {CLASS_SECTIONS_STRUCTURE} from '../data/academics';
 import {SCHOOL_IMAGES, SCHOOL_INFO} from '../data/assets';
 import {useSchool} from '../lib/store';
 import {fmtNum} from '../lib/utils';
@@ -26,16 +25,16 @@ export const AboutPage: React.FC = () => {
   return (
     <div className="bg-app-doodle">
       <PageHeader
-        titleBn="আমাদের সম্পর্কে (About School)"
+        titleBn="আমাদের সম্পর্কে"
         titleEn="About Musapur High School"
-        subtitleBn="প্রতিষ্ঠিত ১৯৭২ · ঐতিহ্যবাহী মাধ্যমিক বিদ্যাপীঠ · মুছাপুর, কোম্পানীগঞ্জ, নোয়াখালী।"
-        subtitleEn="Founded 1972 · Secondary School under Cumilla Education Board."
+        subtitleBn="প্রতিষ্ঠিত ১৯৭২ · ইতিহাস, লক্ষ্য, দৃষ্টিভঙ্গি ও প্রাতিষ্ঠানিক তথ্য।"
+        subtitleEn="Founded 1972 · History, mission, vision, and official school profile."
       />
 
       <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-8">
         {/* Campus Hero Card */}
         <section className="grid grid-cols-1 lg:grid-cols-12 gap-6 bg-white border border-[#E6DDD8] rounded-2xl p-5 sm:p-7 items-stretch">
-          <div className="lg:col-span-6 rounded-xl overflow-hidden border border-[#E6DDD8] min-h-[260px]">
+          <div className="lg:col-span-6 rounded-xl overflow-hidden border border-[#E6DDD8] min-h-[240px]">
             <SafeImage
               src={SCHOOL_IMAGES.heroCampus}
               alt={t(SCHOOL_INFO.nameBn, SCHOOL_INFO.nameEn)}
@@ -57,7 +56,7 @@ export const AboutPage: React.FC = () => {
             </p>
             <div className="flex flex-wrap gap-3 pt-1">
               <a
-                href="tel:01746041157"
+                href={`tel:${SCHOOL_INFO.phoneDisplay}`}
                 className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-[#E6B94D] hover:bg-[#D4A437] text-[#1A1002] text-xs sm:text-sm font-bold tabular-nums transition-colors"
               >
                 <Phone className="w-4 h-4" />
@@ -66,10 +65,10 @@ export const AboutPage: React.FC = () => {
               <button
                 type="button"
                 onClick={() => navigate('/people')}
-                className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl border border-[#8E0B0B]/30 bg-[#FDF2F2] hover:bg-[#D7EAE2] text-[#8E0B0B] text-xs sm:text-sm font-bold cursor-pointer transition-colors"
+                className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl border border-[#8E0B0B]/30 bg-[#FDF2F2] hover:bg-[#FEE2E2]/80 text-[#8E0B0B] text-xs sm:text-sm font-bold cursor-pointer transition-colors"
               >
                 <Building2 className="w-4 h-4" />
-                <span>{t('শিক্ষকমণ্ডলী দেখুন', 'View Faculty')}</span>
+                <span>{t('শিক্ষকমণ্ডলী ও কমিটি দেখুন', 'View Faculty & Committee')}</span>
               </button>
             </div>
           </div>
@@ -103,40 +102,6 @@ export const AboutPage: React.FC = () => {
           </div>
         </section>
 
-        {/* Class & Section Structure */}
-        <section className="bg-white border border-[#E6DDD8] rounded-2xl p-5 sm:p-7 space-y-4">
-          <div className="flex items-center gap-2 pb-3 border-b border-[#E6DDD8]">
-            <Layers className="w-5 h-5 text-[#92400E]" />
-            <h2 className="font-editorial text-xl font-extrabold text-[#8E0B0B]">
-              {t('শ্রেণি ও শাখা কাঠামো (Class & Section Format)', 'Class & Section Structure')}
-            </h2>
-          </div>
-
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3.5">
-            {CLASS_SECTIONS_STRUCTURE.map((item) => {
-              const highlight = item.cls === '8' || item.cls === '9' || item.cls === '10';
-              return (
-                <div
-                  key={item.cls}
-                  className={`rounded-xl border p-4 space-y-1.5 ${
-                    highlight ? 'bg-[#FFFBEB] border-[#E6B94D]/60' : 'bg-[#FBF8F6] border-[#E6DDD8]'
-                  }`}
-                >
-                  <div className="text-base font-extrabold text-[#8E0B0B]">
-                    {t(item.titleBn, item.titleEn)}
-                  </div>
-                  <div className="text-xs sm:text-sm font-extrabold text-slate-900">
-                    {t(item.sectionsBn, item.sectionsEn)}
-                  </div>
-                  <p className="text-xs text-slate-600 leading-relaxed">
-                    {t(item.detailBn, item.detailEn)}
-                  </p>
-                </div>
-              );
-            })}
-          </div>
-        </section>
-
         {/* Institutional Profile Table */}
         <section className="bg-white border border-[#E6DDD8] rounded-2xl p-5 sm:p-7 space-y-4">
           <div className="flex items-center gap-2">
@@ -145,7 +110,7 @@ export const AboutPage: React.FC = () => {
               {t('প্রাতিষ্ঠানিক প্রোফাইল (Official Facts)', 'Official Institutional Profile')}
             </h2>
           </div>
-          <div className="divide-y divide-white/[0.08] border border-[#E6DDD8] rounded-xl overflow-hidden">
+          <div className="divide-y divide-[#E6DDD8]/70 border border-[#E6DDD8] rounded-xl overflow-hidden">
             {facts.map((f, idx) => (
               <div
                 key={idx}
@@ -164,38 +129,52 @@ export const AboutPage: React.FC = () => {
           </div>
         </section>
 
-        {/* Managing Committee Overview */}
-        <section className="bg-white border border-[#E6DDD8] rounded-2xl p-5 sm:p-7 space-y-4">
-          <div className="flex items-center justify-between flex-wrap gap-2 pb-3 border-b border-[#E6DDD8]">
-            <div className="flex items-center gap-2">
-              <ShieldCheck className="w-5 h-5 text-[#92400E]" />
-              <h2 className="font-editorial text-xl font-extrabold text-[#8E0B0B]">
-                {t('বিদ্যালয় পরিচালনা পর্ষদ (Managing Committee)', 'Managing Committee')}
-              </h2>
+        {/* Quick Links to Related Dedicated Pages */}
+        <section className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+          <button
+            type="button"
+            onClick={() => navigate('/people')}
+            className="text-left bg-white hover:bg-[#FDF2F2] border border-[#E6DDD8] hover:border-[#8E0B0B]/35 rounded-2xl p-5 space-y-1.5 cursor-pointer transition-colors"
+          >
+            <Users className="w-5 h-5 text-[#8E0B0B]" />
+            <div className="text-base font-extrabold text-slate-900 flex items-center justify-between gap-2">
+              <span>{t('শিক্ষক ও কর্মচারী', 'Faculty & Staff')}</span>
+              <ArrowRight className="w-4 h-4 text-[#8E0B0B]" />
             </div>
-            <span className="text-xs font-mono text-slate-500 tabular-nums">
-              {t('মোট সদস্য:', 'Members:')} {fmtNum(db.committee.length, lang)}
-            </span>
-          </div>
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5">
-            {db.committee.map((m) => (
-              <div
-                key={m.id}
-                className="bg-[#FBF8F6] border border-[#E6DDD8] rounded-xl p-4 flex items-start gap-3"
-              >
-                <CheckCircle2 className="w-5 h-5 text-[#8E0B0B] shrink-0 mt-0.5" />
-                <div>
-                  <div className="text-sm font-extrabold text-slate-900">{t(m.nameBn, m.nameEn)}</div>
-                  <div className="text-xs font-bold text-[#8E0B0B] mt-0.5">{t(m.positionBn, m.positionEn)}</div>
-                  <div className="text-[11px] font-mono text-slate-500 mt-0.5 tabular-nums">{m.term}</div>
-                </div>
-              </div>
-            ))}
-          </div>
-          <div className="flex items-center gap-2 text-xs text-slate-600 pt-1">
-            <MapPin className="w-4 h-4 text-[#8E0B0B]" />
-            <span>{t(SCHOOL_INFO.addressBn, SCHOOL_INFO.addressEn)} · {SCHOOL_INFO.coordinates}</span>
-          </div>
+            <p className="text-xs text-slate-600 tabular-nums">
+              {t(`মোট ${fmtNum(db.teachers.length, lang)} জন শিক্ষক ও কর্মচারী`, `${db.teachers.length} faculty & staff members`)}
+            </p>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => navigate('/people')}
+            className="text-left bg-white hover:bg-[#FFFBEB] border border-[#E6DDD8] hover:border-[#E6B94D]/70 rounded-2xl p-5 space-y-1.5 cursor-pointer transition-colors"
+          >
+            <ShieldCheck className="w-5 h-5 text-[#92400E]" />
+            <div className="text-base font-extrabold text-slate-900 flex items-center justify-between gap-2">
+              <span>{t('পরিচালনা পর্ষদ', 'Managing Committee')}</span>
+              <ArrowRight className="w-4 h-4 text-[#92400E]" />
+            </div>
+            <p className="text-xs text-slate-600 tabular-nums">
+              {t(`মোট ${fmtNum(db.committee.length, lang)} জন কমিটি সদস্য`, `${db.committee.length} committee members`)}
+            </p>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => navigate('/contact')}
+            className="text-left bg-white hover:bg-[#FDF2F2] border border-[#E6DDD8] hover:border-[#8E0B0B]/35 rounded-2xl p-5 space-y-1.5 cursor-pointer transition-colors"
+          >
+            <MapPin className="w-5 h-5 text-[#8E0B0B]" />
+            <div className="text-base font-extrabold text-slate-900 flex items-center justify-between gap-2">
+              <span>{t('যোগাযোগ ও ঠিকানা', 'Contact & Location')}</span>
+              <ArrowRight className="w-4 h-4 text-[#8E0B0B]" />
+            </div>
+            <p className="text-xs text-slate-600">
+              {t(SCHOOL_INFO.addressBn, SCHOOL_INFO.addressEn)}
+            </p>
+          </button>
         </section>
       </div>
     </div>
